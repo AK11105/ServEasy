@@ -49,7 +49,7 @@ See [Serve a model](https://ak11105.github.io/ServEasy/serve-a-model.html).
 The docs site lives in `website/` (Astro and GSAP; page content in `website/content/pages/`, animated diagrams in `website/src/scenes/`). It needs Node 20+. Build and check it with:
 
 ```bash
-uv sync --extra cli --extra frameworks
+uv sync --extra cli --extra frameworks --extra docs
 uv run python website/build.py
 ```
 

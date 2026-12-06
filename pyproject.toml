@@ -14,11 +14,14 @@ dependencies = [
     "python-dotenv==1.2.2",
     "asyncpg>=0.31.0",
     "groq>=1.2.0",
-    "pyjwt==2.13.0",
+    "pyjwt>=2.15.0",
     "starlette>=1.3.1",
 ]
 
 [project.optional-dependencies]
+docs = [
+    "pyyaml>=6.0",
+]
 dev = [
     "pytest==9.0.3",
     "httpx==0.28.1",

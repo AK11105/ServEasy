@@ -43,7 +43,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: website/package-lock.json
-      - run: uv sync --extra cli --extra frameworks
+      - run: uv sync --extra cli --extra frameworks --extra docs
       - name: Verify claims and build the site
         run: uv run python website/build.py
       - uses: actions/upload-pages-artifact@v3
