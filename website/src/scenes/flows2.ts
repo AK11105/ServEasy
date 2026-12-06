@@ -1,0 +1,158 @@
+import type { SceneDef } from './types';
+import { c } from './util';
+
+// --------------------------------------------------------------------------- layers
+export const layers: SceneDef = {
+  id: 'layers', mode: 'play', w: 1000, h: 330,
+  label: 'The layers of the codebase',
+  nodes: [
+    { id: 'http', label: 'HTTP adapter', sub: 'app/adapters/http', x: 300, y: 10, w: 400, icon: 'globe' },
+    { id: 'svc', label: 'Services', sub: 'app/services', x: 300, y: 125, w: 400, icon: 'layers' },
+    { id: 'dom', label: 'Domain', sub: 'app/domain', x: 300, y: 240, w: 400, icon: 'box' },
+    { id: 'exec', label: 'Execution', sub: 'app/execution', x: 15, y: 125, w: 220, icon: 'cpu' },
+    { id: 'infra', label: 'Infrastructure', sub: 'app/infra', x: 765, y: 125, w: 220, icon: 'db' },
+    { id: 'cfg', label: 'Config', sub: 'app/config', x: 765, y: 240, w: 220, icon: 'tool' },
+    { id: 'cli', label: 'CLI', sub: 'app/cli', x: 15, y: 240, w: 220, icon: 'terminal' },
+  ],
+  edges: [
+    { id: 'm1', from: 'http', to: 'svc' }, { id: 'm2', from: 'svc', to: 'dom' },
+    { id: 'm3', from: 'svc', to: 'exec', how: 'lr' }, { id: 'm4', from: 'svc', to: 'infra', how: 'rl' },
+  ],
+  tokens: [{ id: 'r', label: 'request', at: 'http' }, { id: 'a', label: 'run it', hidden: true }, { id: 'b', label: 'store it', hidden: true }],
+  steps: [
+    { at: 'http', title: 'HTTP adapter', text: 'FastAPI routes, middleware (auth, rate limit, payload guard), request and response schemas, and the dependency providers in <code>deps.py</code>.', acts: [{ do: 'pulse', node: 'http' }] },
+    { at: 'svc', title: 'Services',
+      text: 'Orchestration: prediction, async inference, jobs and routing. ' + c('arch.layering', 'Services and the domain never import from the HTTP layer, and neither imports FastAPI.'),
+      acts: [{ do: 'go', tok: 'r', edge: 'm1' }] },
+    { at: 'dom', title: 'Domain', text: 'The model registry, inference pipeline, job types and base classes your model code extends.', acts: [{ do: 'go', tok: 'r', edge: 'm2' }, { do: 'label', tok: 'r', text: 'pipeline', t: 0.9 }] },
+    { at: 'exec', title: 'Execution', text: 'Thread-pool executors and the policy that chooses one per <code>model:version</code>.', acts: [{ do: 'spawn', tok: 'a', node: 'svc' }, { do: 'go', tok: 'a', edge: 'm3', t: 0.4 }, { do: 'drop', tok: 'a', t: 1.5 }] },
+    { at: 'infra', title: 'Infrastructure', text: 'Job stores (SQLite, Postgres), the arq queue and worker, and the SQLite log sink.', acts: [{ do: 'spawn', tok: 'b', node: 'svc' }, { do: 'go', tok: 'b', edge: 'm4', t: 0.4 }, { do: 'drop', tok: 'b', t: 1.5 }] },
+    { at: 'cfg', title: 'Config', text: 'Plain Python files: routing rules, executor assignments and timeouts.', acts: [{ do: 'pulse', node: 'cfg' }] },
+    { at: 'cli', title: 'CLI', text: 'The <code>serveasy</code> command: inspection, code generation, writing files, and log queries. It is separate from the server.', acts: [{ do: 'pulse', node: 'cli' }] },
+  ],
+};
+
+// --------------------------------------------------------------------------- deploy
+export const deploy: SceneDef = {
+  id: 'deploy', mode: 'pin', scroll: 80, w: 1000, h: 400,
+  label: 'What serveasy deploy does, step by step',
+  nodes: [
+    { id: 'art', label: 'Artifact', sub: 'pkl, onnx, pt…', x: 15, y: 30, icon: 'file', shape: 'pill' },
+    { id: 'consent', label: 'Consent', sub: 'pickle warning', x: 211, y: 30, icon: 'shield' },
+    { id: 'inspect', label: 'Inspect', sub: 'subprocess', x: 407, y: 30, icon: 'search' },
+    { id: 'settings', label: 'Settings', sub: 'flags or prompts', x: 603, y: 30, icon: 'tool' },
+    { id: 'preview', label: 'Preview', sub: 'files to write', x: 799, y: 30, icon: 'eye' },
+    { id: 'interp', label: 'Interpret', sub: 'LLM fills gaps', x: 799, y: 160, icon: 'sparkle' },
+    { id: 'codegen', label: 'Generate', sub: 'LLM writes code', x: 603, y: 160, icon: 'edit' },
+    { id: 'validate', label: 'Validate', sub: 'runs it, 3 tries', x: 407, y: 160, icon: 'flask' },
+    { id: 'confirm', label: 'Confirm', sub: 'you say yes', x: 211, y: 160, icon: 'check' },
+    { id: 'write', label: 'Write files', sub: 'definition, routing', x: 15, y: 160, icon: 'write' },
+    { id: 'scaffold', label: 'Scaffold', sub: 'if 3 tries fail', x: 407, y: 296, icon: 'doc', kind: 'warn' },
+  ],
+  edges: [
+    { id: 'g1', from: 'art', to: 'consent' }, { id: 'g2', from: 'consent', to: 'inspect' }, { id: 'g3', from: 'inspect', to: 'settings' }, { id: 'g4', from: 'settings', to: 'preview' },
+    { id: 'g5', from: 'preview', to: 'interp', how: 'bt' }, { id: 'g6', from: 'interp', to: 'codegen' }, { id: 'g7', from: 'codegen', to: 'validate' }, { id: 'g8', from: 'validate', to: 'confirm' },
+    { id: 'g9', from: 'confirm', to: 'write' }, { id: 'g10', from: 'validate', to: 'scaffold', how: 'bt', dashed: true, label: 'after 3 failures' }, { id: 'g11', from: 'scaffold', to: 'write', how: 'lb', dashed: true },
+  ],
+  tokens: [{ id: 'run', label: 'model.pkl', at: 'art' }, { id: 'alt', label: 'attempt 1', kind: 'warn', hidden: true }],
+  steps: [
+    { at: 'art', title: 'You point it at a trained file',
+      text: '<code>serveasy deploy ./model.pkl</code>. ' + c('cli.entrypoint', 'The installed command is <code>serveasy</code> (or <code>se</code>).'), acts: [{ do: 'pulse', node: 'art' }] },
+    { at: 'consent', title: 'Consent for pickles',
+      text: c('cli.gate.pkl', 'A <code>.pkl</code> is not deserialized during inspection unless you pass <code>--allow-load</code> (or <code>--yes</code>) or agree at the prompt.') + ' Try it in the <a href="cli.html#will-my-file-be-loaded">file-safety explainer</a>.',
+      acts: [{ do: 'go', tok: 'run', edge: 'g1' }, { do: 'label', tok: 'run', text: 'asked first', kind: 'warn', t: 0.9 }] },
+    { at: 'inspect', title: 'Inspect the artifact',
+      text: 'Extractors read format, framework and shapes in a separate process. ' + c('cli.size.limit', 'Pickles over 100 MB are never deserialized here.'),
+      acts: [{ do: 'go', tok: 'run', edge: 'g2' }, { do: 'label', tok: 'run', text: 'metadata', kind: 'info', t: 0.9 }] },
+    { at: 'settings', title: 'Name, version, device, routing, sample input',
+      text: 'From flags, or prompts if you are at a terminal. ' + c('cli.names', 'Names and versions may use letters, digits, <code>.</code>, <code>_</code> and <code>-</code>.') + ' ' + c('cli.sampleinput', 'The sample input can be inline JSON or text, <code>@file</code>, or <code>-</code> for stdin.'),
+      acts: [{ do: 'go', tok: 'run', edge: 'g3' }, { do: 'label', tok: 'run', text: 'your settings', t: 0.9 }] },
+    { at: 'preview', title: 'Preview',
+      text: 'Shows what would be written. ' + c('cli.dryrun', 'With <code>--dry-run</code> the command stops right here: nothing is written and no LLM key is needed.'),
+      acts: [{ do: 'go', tok: 'run', edge: 'g4' }, { do: 'label', tok: 'run', text: 'preview', t: 0.9 }] },
+    { at: 'interp', title: 'Interpret what is unclear',
+      text: 'If the inspector could not work out the framework or load method, an LLM is asked. ' + c('cli.llm', 'The CLI uses Groq only (<code>GROQ_API_KEY</code>); metadata and your sample input are sent to it.'),
+      acts: [{ do: 'go', tok: 'run', edge: 'g5' }, { do: 'label', tok: 'run', text: 'asks the LLM', t: 0.9 }] },
+    { at: 'codegen', title: 'Generate <code>load()</code> and <code>predict()</code>',
+      text: 'The LLM writes the two methods; the rest of <code>definition.py</code> is a fixed template.',
+      acts: [{ do: 'go', tok: 'run', edge: 'g6' }, { do: 'label', tok: 'run', text: 'load + predict', t: 0.9 }] },
+    { at: 'validate', title: 'Validate by running it',
+      text: c('cli.validate.inproc', 'The generated file is imported and <code>build_pipeline()</code> is called in the CLI process itself') + ', so this step runs your artifact and generated code. ' + c('cli.retries', 'Up to 3 attempts.'),
+      acts: [{ do: 'go', tok: 'run', edge: 'g7' }, { do: 'label', tok: 'run', text: 'it runs', kind: 'ok', t: 0.9 }, { do: 'pulse', node: 'validate', t: 0.9 }] },
+    { at: 'confirm', title: 'You confirm', text: 'At a terminal you approve the files first. <code>--yes</code> skips the question.',
+      acts: [{ do: 'go', tok: 'run', edge: 'g8' }, { do: 'pulse', node: 'confirm', t: 0.9 }] },
+    { at: 'write', title: 'Files are written',
+      text: '<code>models/&lt;name&gt;/&lt;version&gt;/definition.py</code>, the artifact copied beside it, and <code>app/config/routing.py</code> patched. ' + c('cli.canary.entry', 'With <code>--routing canary</code> both primary and canary are the new version at 10 percent, so edit <code>routing.py</code> afterwards.') + ' ' + c('cli.device.notsaved', '<code>--device</code> is not saved anywhere.'),
+      acts: [{ do: 'go', tok: 'run', edge: 'g9' }, { do: 'label', tok: 'run', text: 'written', kind: 'ok', t: 0.9 }, { do: 'pulse', node: 'write', t: 0.9 }] },
+    { at: 'scaffold', title: 'The fallback',
+      text: c('cli.scaffold', 'If validation fails 3 times, a scaffold with <code># TODO</code> markers is written instead, without asking for confirmation.') + ' It imports cleanly but raises until you fill it in.',
+      acts: [{ do: 'spawn', tok: 'alt', node: 'validate' }, { do: 'label', tok: 'alt', text: 'attempt 2', t: 0.5 }, { do: 'label', tok: 'alt', text: 'attempt 3', t: 0.9 },
+        { do: 'go', tok: 'alt', edge: 'g10', t: 1.3 }, { do: 'label', tok: 'alt', text: 'scaffold', t: 2.2 }, { do: 'go', tok: 'alt', edge: 'g11', t: 2.6, dur: 1.1 }] },
+  ],
+};
+
+// --------------------------------------------------------------------------- topology
+export const topology: SceneDef = {
+  id: 'topology', mode: 'pin', scroll: 90, w: 1000, h: 390,
+  label: 'The services in the Docker Compose stack',
+  zones: [[190, 6, 805, 360, 'docker compose']],
+  nodes: [
+    { id: 'clients', label: 'Clients', sub: 'your apps', x: 15, y: 160, w: 140, shape: 'pill', icon: 'user' },
+    { id: 'api', label: 'api', sub: 'uvicorn :8000', x: 225, y: 160, w: 160, icon: 'server' },
+    { id: 'redis', label: 'redis', sub: 'queue, rate limits', x: 470, y: 46, w: 190, icon: 'queue' },
+    { id: 'worker', label: 'worker', sub: 'arq', x: 760, y: 46, w: 190, icon: 'cpu' },
+    { id: 'pg', label: 'postgres', sub: 'job store', x: 470, y: 160, w: 190, icon: 'db' },
+    { id: 'prom', label: 'prometheus', sub: 'scrapes api:8000', x: 470, y: 274, w: 190, icon: 'chart' },
+    { id: 'graf', label: 'grafana', sub: 'dashboard', x: 760, y: 274, w: 190, icon: 'activity' },
+  ],
+  edges: [
+    { id: 'h1', from: 'clients', to: 'api' }, { id: 'h2', from: 'api', to: 'redis' }, { id: 'h3', from: 'redis', to: 'worker' }, { id: 'h4', from: 'api', to: 'pg' },
+    { id: 'h5', from: 'worker', to: 'pg', how: 'br' }, { id: 'h6', from: 'prom', to: 'api', how: 'lb' }, { id: 'h7', from: 'prom', to: 'graf' },
+  ],
+  tokens: [
+    { id: 'req', label: 'request', at: 'clients' }, { id: 'msg', label: 'job', hidden: true }, { id: 'row', label: 'job row', kind: 'warn', hidden: true },
+    { id: 'row2', label: 'result', kind: 'ok', hidden: true }, { id: 'scr', label: 'scrape', hidden: true }, { id: 'met', label: 'metrics', hidden: true },
+  ],
+  steps: [
+    { at: 'clients', title: 'Clients talk to the API', text: 'Put your own TLS reverse proxy in front for production; the stack does not include one.', acts: [{ do: 'pulse', node: 'clients' }] },
+    { at: 'api', title: 'api',
+      text: c('ops.compose.ports', 'Published on host port 8000.') + ' ' + c('ops.dockerfile', 'The image installs with <code>uv sync --frozen --no-dev --extra frameworks</code> and runs as a non-root user.'),
+      acts: [{ do: 'go', tok: 'req', edge: 'h1' }, { do: 'pulse', node: 'api', t: 0.9 }] },
+    { at: 'redis', title: 'redis',
+      text: c('job.store', 'Holds the arq job queue,') + ' ' + c('rate.mode', 'and makes rate limits shared across processes (the <code>X-RateLimit-Mode</code> header reads <code>distributed</code> instead of <code>local</code>).') + ' ' + c('ops.compose.ports', 'Host port 6379.'),
+      acts: [{ do: 'spawn', tok: 'msg', node: 'api' }, { do: 'go', tok: 'msg', edge: 'h2', t: 0.4 }, { do: 'pulse', node: 'redis', t: 1.3 }] },
+    { at: 'worker', title: 'worker',
+      text: c('job.worker', 'Runs up to 10 jobs at once.') + ' It loads its own copy of the models, so restart it after deploying one.',
+      acts: [{ do: 'go', tok: 'msg', edge: 'h3' }, { do: 'pulse', node: 'worker', t: 0.9 }, { do: 'drop', tok: 'msg', t: 1.3 }] },
+    { at: 'pg', title: 'postgres',
+      text: c('job.store', 'Used as the job store when <code>DATABASE_URL</code> is set.') + ' ' + c('infra.pg.required', 'If it is configured but unreachable, the server refuses to start.'),
+      acts: [{ do: 'spawn', tok: 'row', node: 'api' }, { do: 'go', tok: 'row', edge: 'h4', t: 0.4 }, { do: 'spawn', tok: 'row2', node: 'worker', t: 0.6 }, { do: 'go', tok: 'row2', edge: 'h5', t: 1.0 }, { do: 'pulse', node: 'pg', t: 1.4 }, { do: 'drop', tok: 'row', t: 1.6 }, { do: 'drop', tok: 'row2', t: 2.1 }] },
+    { at: 'prom', title: 'prometheus (observability profile)',
+      text: c('ops.compose.services', 'Prometheus and Grafana start only with the <code>observability</code> profile.') + ' ' + c('obs.dashboard', 'Prometheus scrapes <code>api:8000</code>.'),
+      acts: [{ do: 'spawn', tok: 'scr', node: 'prom' }, { do: 'go', tok: 'scr', edge: 'h6', t: 0.4, dur: 1.1 }, { do: 'pulse', node: 'prom', t: 0.2 }, { do: 'drop', tok: 'scr', t: 1.7 }] },
+    { at: 'graf', title: 'grafana', text: c('obs.dashboard.title', 'The provisioned dashboard is titled “ServEasy”.'),
+      acts: [{ do: 'spawn', tok: 'met', node: 'prom' }, { do: 'go', tok: 'met', edge: 'h7', t: 0.4 }, { do: 'pulse', node: 'graf', t: 1.3 }, { do: 'drop', tok: 'met', t: 1.6 }] },
+    { at: 'api', title: 'Development versus production',
+      text: c('ops.override', '<code>docker-compose.override.yml</code> is loaded automatically and adds <code>--reload</code> and a bind mount of <code>./app</code>.') + ' That makes <code>dev.sh</code> a development setup; for production use <code>docker compose -f docker-compose.yml up -d</code>.',
+      acts: [{ do: 'pulse', node: 'api' }] },
+  ],
+};
+
+// --------------------------------------------------------------------------- journey (get started)
+export const journey: SceneDef = {
+  id: 'journey', mode: 'play', w: 1000, h: 170,
+  label: 'Three steps: install, start the server, call it',
+  nodes: [
+    { id: 'i', label: 'Install', sub: 'uv sync', x: 15, y: 40, w: 290, h: 84, icon: 'terminal' },
+    { id: 's', label: 'Start the server', sub: 'uvicorn', x: 355, y: 40, w: 290, h: 84, icon: 'server' },
+    { id: 'p', label: 'Call it', sub: 'POST /predict', x: 695, y: 40, w: 290, h: 84, icon: 'bolt' },
+  ],
+  edges: [{ id: 'j1', from: 'i', to: 's' }, { id: 'j2', from: 's', to: 'p' }],
+  tokens: [{ id: 'you', label: 'you', at: 'i' }],
+  steps: [
+    { at: 'i', title: '1. Install', text: 'Clone the repository and run <code>uv sync</code> (or use pip).', acts: [{ do: 'pulse', node: 'i' }] },
+    { at: 's', title: '2. Start the server', text: c('api.health', 'Run uvicorn, then <code>GET /health</code> answers <code>{"status":"ok"}</code>.'), acts: [{ do: 'go', tok: 'you', edge: 'j1' }, { do: 'pulse', node: 's', t: 1 }] },
+    { at: 'p', title: '3. Call it', text: c('api.predict', 'A <code>POST /predict</code> with a key returns <code>200</code> and <code>{"result": …}</code>.'),
+      acts: [{ do: 'go', tok: 'you', edge: 'j2' }, { do: 'label', tok: 'you', text: '{"result": …}', kind: 'ok', t: 1 }] },
+  ],
+};

@@ -5,9 +5,9 @@ services:
   postgres:
     image: postgres:16
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-inference}
+      POSTGRES_USER: ${POSTGRES_USER:-serveasy}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
-      POSTGRES_DB: ${POSTGRES_DB:-inference_engine}
+      POSTGRES_DB: ${POSTGRES_DB:-serveasy}
     ports:
       - "15432:5432"
     volumes:
@@ -15,7 +15,7 @@ services:
     networks:
       - inference-net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-inference} -d ${POSTGRES_DB:-inference_engine}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-serveasy} -d ${POSTGRES_DB:-serveasy}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -37,12 +37,12 @@ services:
 
   api:
     build: .
-    image: inference-engine:latest
+    image: serveasy:latest
     ports:
       - "8000:8000"
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-inference}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-inference_engine}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-serveasy}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-serveasy}
       REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
     volumes:
       - ./models:/app/models
@@ -60,11 +60,11 @@ services:
           memory: ${API_MEMORY_LIMIT:-4g}
 
   worker:
-    image: inference-engine:latest
+    image: serveasy:latest
     command: ["arq", "app.infra.queue.worker.WorkerSettings"]
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-inference}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-inference_engine}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-serveasy}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-serveasy}
       REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
     volumes:
       - ./models:/app/models

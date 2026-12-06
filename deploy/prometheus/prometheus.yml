@@ -2,7 +2,7 @@ global:
   scrape_interval: 15s
 
 scrape_configs:
-  - job_name: inference-engine
+  - job_name: serveasy
     static_configs:
       - targets: ['api:8000']
     metrics_path: /metrics

@@ -1,0 +1,117 @@
+---
+title: CLI reference
+nav: CLI
+desc: The serveasy command: deploy a model file, fix a generated definition, query logs. What each step does, every flag, and what the pickle safety gate really covers.
+---
+<div class="eyebrow">Reference</div>
+<h1>CLI reference</h1>
+<p class="lede">The command is called <code data-claim="cli.entrypoint">serveasy</code>, and <code>se</code> works as a short alias. It has three subcommands.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Command</th><th>Use it to</th><th>Needs the LLM?</th></tr></thead>
+<tbody>
+<tr><td><code>serveasy deploy &lt;artifact&gt;</code></td><td>Turn a trained file into a served model</td><td>Yes (<code>GROQ_API_KEY</code>)</td></tr>
+<tr><td><code>serveasy fix &lt;model-dir&gt;</code></td><td>Repair a definition that <code>deploy</code> generated</td><td>Yes</td></tr>
+<tr><td><code>serveasy logs</code></td><td>Query the structured event log</td><td>No</td></tr>
+</tbody></table></div>
+<p data-claim="cli.llm">The CLI talks to <a href="https://groq.com">Groq</a> only. The default model is <code>llama-3.3-70b-versatile</code>; change it with <code>SERVEASY_LLM_MODEL</code>. Artifact metadata and your sample input are sent there.</p>
+
+<h2 id="what-deploy-does">What <code>deploy</code> does</h2>
+<p>Click through the whole run, or press play.</p>
+{{scene:deploy}}
+
+<h2 id="deploy-flags">deploy flags</h2>
+<div class="tablewrap" data-claim="cli.flags.deploy"><table>
+<thead><tr><th>Flag</th><th>Default when you do not pass it</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>--name</code></td><td>Derived from the file name (asks you)</td><td>Letters, digits, <code>.</code> <code>_</code> <code>-</code>; must start with a letter or digit</td></tr>
+<tr><td><code>--version</code></td><td>Next <code>vN</code> (asks you)</td><td>Same character rules</td></tr>
+<tr><td><code>--device</code></td><td>Asks you: <code>cpu</code> or <code>gpu</code></td><td>Not saved anywhere (see below)</td></tr>
+<tr><td><code>--routing</code></td><td>Asks you: <code>static</code>, <code>canary</code>, <code>ab</code></td><td>Writes a rule into <code>routing.py</code></td></tr>
+<tr><td><code>--sample-input</code></td><td>Asks you</td><td>Inline JSON or text, <code>@file</code>, or <code>-</code> for stdin</td></tr>
+<tr data-claim="cli.frameworks"><td><code>--framework</code></td><td>Detected</td><td><code>sklearn pytorch transformers xgboost lightgbm catboost onnx sentence_transformers</code></td></tr>
+<tr data-claim="cli.dryrun"><td><code>--dry-run</code></td><td>off</td><td>Stops after the preview. Writes nothing, needs no LLM key</td></tr>
+<tr data-claim="cli.gate.pkl"><td><code>--allow-load</code></td><td>off</td><td>Permit pickle/joblib deserialization while inspecting</td></tr>
+<tr><td><code>--yes</code>, <code>-y</code></td><td>off</td><td>Skip every confirmation; implies <code>--allow-load</code></td></tr>
+</tbody></table></div>
+<p data-claim="cli.names">Names and versions are checked against the character rules, which also blocks path tricks like <code>../x</code>.</p>
+<div class="callout"><b>i</b><div><p data-claim="cli.nontty.requires"><strong>Running unattended (CI):</strong> pass <code>--name --version --device --routing --sample-input</code> and <code>--yes</code>. Without a terminal and without those flags, <code>deploy</code> cannot ask, so it stops and tells you which are missing. <code>--yes</code> does not invent defaults.</p></div></div>
+
+<h3 id="the-sample-input">The sample input</h3>
+<p data-claim="cli.sampleinput">Three forms: inline (JSON if it parses, otherwise plain text), <code>@path</code> to read a file (JSON is parsed; <code>.png .jpg .jpeg .wav .mp3 .npy</code> are read as raw bytes), and <code>-</code> to read stdin.</p>
+<pre><code>serveasy deploy ./m.pkl --sample-input '[1.0, 2.0, 3.0]'
+serveasy deploy ./vision.onnx --sample-input @samples/cat.png
+cat features.json | serveasy deploy ./m.pkl --sample-input -</code></pre>
+
+<h2 id="will-my-file-be-loaded">Will my file be loaded?</h2>
+<p>Pickle files can run code when they are loaded. The CLI has a gate for that. Use this explainer to see what it does for your case, including where it does not protect you.</p>
+<div class="widget" id="gate" data-claim="cli.nontty.gate cli.gate.pkl cli.gate.magic45 cli.gate.bypass cli.torch.weightsonly cli.size.limit cli.validate.inproc">
+  <h4>File safety explainer</h4>
+  <div class="field"><label for="gate-file">The file is…</label>
+    <select id="gate-file">
+      <option value="pkl">a .pkl, .pickle or .joblib file</option>
+      <option value="bin45">another extension, pickle protocol 4 or 5</option>
+      <option value="bin">another extension, pickle protocol 0 to 3</option>
+      <option value="pt">a .pt or .pth file</option>
+      <option value="onnx">a .onnx file</option>
+      <option value="st">a .safetensors file</option>
+      <option value="dir">a model directory</option>
+    </select></div>
+  <div class="field"><label for="gate-mode">You run it…</label>
+    <select id="gate-mode"><option value="tty">in a terminal</option><option value="ci">without a terminal (CI)</option></select></div>
+  <div class="field"><label>Flags</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="gate-allow"> --allow-load</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="gate-yes"> --yes</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="gate-size"> file over 100 MB</label></div>
+  <div id="gate-out" class="gate-out"></div>
+  <p class="figcaption" data-claim="cli.safety.risk">The inspector labels pickle and joblib files as high deserialization risk, and files of an unknown format as medium. The risk label itself changes nothing: only the flags and the file type decide.</p>
+</div>
+<div class="callout bad"><b>!</b><div>
+<h4>Known hole: the gate is not a sandbox.</h4>
+<p data-claim="cli.gate.bypass">A pickle saved with protocol 0 to 3 and an unrecognised extension is classed as <code>unknown</code> and loaded by the generic extractor even when <code>--allow-load</code> is off.</p>
+<p data-claim="cli.validate.inproc">Separately, the validation step runs your artifact and the generated code inside the CLI process, whatever you answered at the prompt.</p>
+<p><strong>Only run the CLI on files you trust.</strong></p>
+</div></div>
+
+<h2 id="supported-formats">Supported formats</h2>
+<p data-claim="cli.formats">The format comes from the extension, or the file's first bytes when the extension is unknown.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>You have</th><th>The inspector reads</th><th>Install</th></tr></thead>
+<tbody>
+<tr><td><code>.pkl</code> <code>.pickle</code> <code>.joblib</code></td><td>Class name, pipeline steps, feature count, labels (needs the gate above)</td><td><code>--extra frameworks</code></td></tr>
+<tr><td><code>.pt</code> <code>.pth</code></td><td>State-dict keys and parameter count, with <code data-claim="cli.torch.weightsonly">weights_only=True</code></td><td><code>--extra torch</code></td></tr>
+<tr><td><code>.onnx</code></td><td>Inputs, outputs, opset, operator types</td><td><code>--extra onnx</code></td></tr>
+<tr><td><code>.safetensors</code></td><td>Tensor names and shapes from the header</td><td><code>--extra safetensors</code></td></tr>
+<tr><td>a directory</td><td><code>config.json</code> and similar files only</td><td>none</td></tr>
+</tbody></table></div>
+
+<h2 id="things-deploy-gets-wrong">Things <code>deploy</code> gets wrong today</h2>
+<ul>
+<li data-claim="cli.device.notsaved"><code>--device</code> is shown in the preview but never saved. Executors are chosen in <code>app/config/execution.py</code>; edit it yourself.</li>
+<li data-claim="cli.canary.entry"><code>--routing canary</code> writes the new version as <em>both</em> primary and canary at 10 percent, and <code>--routing ab</code> gives the new version all the weight. Re-running replaces any earlier rule for the model. Edit <code>routing.py</code> afterwards.</li>
+<li data-claim="cli.nextversion">Automatic versioning sorts as text. After <code>v10</code> exists it proposes <code>v10</code> again, which would overwrite it. Pass <code>--version</code> from <code>v10</code> on.</li>
+<li data-claim="cli.dryrun.helptext">The <code>--dry-run</code> help text says it runs validation. It does not.</li>
+</ul>
+
+<h2 id="fix">fix</h2>
+<p><code>serveasy fix models/my_model/v1/</code> asks the LLM to repair a definition that failed.</p>
+<div class="tablewrap" data-claim="cli.flags.fix"><table>
+<thead><tr><th>Flag</th><th>Notes</th></tr></thead>
+<tbody>
+<tr data-claim="cli.fix.nontty"><td><code>--sample-input</code></td><td>Required when there is no terminal or you pass <code>--yes</code></td></tr>
+<tr><td><code>--yes</code>, <code>-y</code></td><td>Write the fix without asking</td></tr>
+</tbody></table></div>
+<ul>
+<li data-claim="cli.retries">Up to 3 attempts, same as <code>deploy</code>.</li>
+<li data-claim="cli.fix.class">It only works on definitions that contain a class named <code>_GeneratedModel</code>, which is what <code>deploy</code> writes. Hand-written definitions will not work.</li>
+<li data-claim="cli.validate.inproc">Like <code>deploy</code>, it runs the definition to test it.</li>
+</ul>
+
+<h2 id="logs">logs</h2>
+<p>Reads the SQLite event store. See <a href="observe.html#query-them-with-the-logs-command">Observe</a> for examples.</p>
+<div class="tablewrap" data-claim="cli.flags.logs"><table>
+<thead><tr><th>Flag</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>--event</code> <code>--component</code> <code>--model</code></td><td>Filter by event name (prefix match), component, or model name</td></tr>
+<tr><td><code>--request-id</code> <code>--job-id</code> <code>--deployment-id</code></td><td>Filter by ID</td></tr>
+<tr><td><code>--level</code></td><td><code>DEBUG</code> <code>INFO</code> <code>WARNING</code> <code>ERROR</code></td></tr>
+<tr><td><code>--since</code> <code>--limit</code></td><td>Window like <code>5m 1h 24h 7d</code>; default limit 50</td></tr>
+<tr><td><code>--format</code> <code>--follow</code></td><td><code>table</code> or <code>json</code>; live tail</td></tr>
+<tr><td><code>--stats</code> <code>--purge</code> <code>--older-than</code> <code>--yes</code></td><td>Store statistics; delete old events (default 7d); skip the confirmation</td></tr>
+</tbody></table></div>

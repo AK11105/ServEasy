@@ -153,7 +153,7 @@ def test_main_fix_subcommand_registered():
     import argparse
     from app.cli.__main__ import main
     import sys
-    with patch.object(sys, "argv", ["inference-engine", "fix", "--help"]):
+    with patch.object(sys, "argv", ["serveasy", "fix", "--help"]):
         with pytest.raises(SystemExit) as exc:
             main()
     assert exc.value.code == 0
@@ -288,7 +288,7 @@ def test_main_fix_subcommand_has_sample_input_flag():
     from app.cli.__main__ import main
     from unittest.mock import patch
 
-    with patch.object(sys, "argv", ["inference-engine", "fix", "some/dir", "--sample-input", "hello"]):
+    with patch.object(sys, "argv", ["serveasy", "fix", "some/dir", "--sample-input", "hello"]):
         with patch("app.cli.commands.fix.run_fix") as mock_run_fix:
             main()
             mock_run_fix.assert_called_once_with(model_dir="some/dir", sample_input="hello", yes=False)

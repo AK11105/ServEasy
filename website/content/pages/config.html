@@ -1,0 +1,98 @@
+---
+title: Configuration
+nav: Configuration
+desc: Every environment variable, config file, API key scope, executor and storage option, with defaults.
+---
+<div class="eyebrow">Reference</div>
+<h1>Configuration</h1>
+<p class="lede">Settings come from environment variables and three small Python files. Nothing else. <span data-claim="env.dotenv">A <code>.env</code> file in the working directory is loaded automatically.</span></p>
+
+<h2 id="environment-variables">Environment variables</h2>
+<div class="tablewrap" data-claim="env.app env.defaults"><table>
+<thead><tr><th>Variable</th><th>Default</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>API_KEYS</code></td><td>built-in dev keys</td><td><a href="#api-keys-and-scopes">Keys, tenants and scopes</a></td></tr>
+<tr><td><code>ENV</code></td><td>unset</td><td><code>production</code> demands <code>API_KEYS</code> and switches off the SQLite log store</td></tr>
+<tr><td><code>DATABASE_URL</code></td><td>unset (SQLite)</td><td>A Postgres DSN turns on the Postgres job store</td></tr>
+<tr><td><code>REDIS_URL</code></td><td>unset (in-process)</td><td>Turns on the arq queue and shared rate limits</td></tr>
+<tr><td><code>SQLITE_DB_PATH</code></td><td><code>app/instance/jobs.db</code></td><td>SQLite job store location (the API server only)</td></tr>
+<tr><td><code>CPU_EXECUTOR_WORKERS</code></td><td><code>8</code></td><td>Threads in the <code>cpu</code> pool</td></tr>
+<tr><td><code>GPU_EXECUTOR_WORKERS</code></td><td><code>2</code></td><td>Threads in the <code>gpu</code> pool</td></tr>
+<tr><td><code>LOG_LEVEL</code></td><td><code>INFO</code></td><td>Log verbosity</td></tr>
+<tr><td><code>LOG_ERROR_FILE</code></td><td><code>logs/error.log</code></td><td>Receives ERROR and above</td></tr>
+<tr><td><code>LOG_DB_PATH</code></td><td><code>logs/events.db</code></td><td>Event store read by <code>serveasy logs</code> (not written in production)</td></tr>
+<tr><td><code>LOG_RETENTION_DAYS</code></td><td><code>7</code></td><td>Older events are purged at startup</td></tr>
+<tr><td><code>OTEL_EXPORTER_OTLP_ENDPOINT</code></td><td>unset</td><td>Turns on trace export; see <a href="observe.html#tracing">Tracing</a></td></tr>
+<tr><td><code>OTEL_SERVICE_NAME</code></td><td><code>serveasy</code></td><td>Service name on traces</td></tr>
+<tr><td><code>GROQ_API_KEY</code></td><td>unset</td><td>Needed by <code>deploy</code> and <code>fix</code></td></tr>
+<tr><td><code>SERVEASY_LLM_MODEL</code></td><td><code>llama-3.3-70b-versatile</code></td><td>Which Groq model the CLI uses</td></tr>
+</tbody></table></div>
+<p data-claim="env.app">That is the complete list: a scan of the code finds no other variable being read.</p>
+<div class="callout"><b>i</b><div><p data-claim="infra.pg.required infra.redis.required"><strong>Setting a URL is a commitment.</strong> If <code>DATABASE_URL</code> or <code>REDIS_URL</code> is set and the service is unreachable, the server refuses to start. It does not fall back to SQLite or in-process mode.</p></div></div>
+<p data-claim="env.modelsdir">Not on the list: <code>MODELS_DIR</code>. The Dockerfile sets it, and the code ignores it.</p>
+
+<h3 id="docker-compose-variables">Docker Compose variables</h3>
+<p data-claim="env.compose">Read by <code>docker-compose.yml</code>, not by the application.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Variable</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>POSTGRES_USER</code> <code>POSTGRES_PASSWORD</code> <code>POSTGRES_DB</code></td><td>Database credentials and name</td></tr>
+<tr><td><code>REDIS_PASSWORD</code></td><td>Redis <code>requirepass</code></td></tr>
+<tr><td><code>API_MEMORY_LIMIT</code></td><td>Memory cap for the <code>api</code> container</td></tr>
+<tr><td><code>GRAFANA_PASSWORD</code></td><td>Grafana admin password</td></tr>
+</tbody></table></div>
+
+<h2 id="api-keys-and-scopes">API keys and scopes</h2>
+<p data-claim="auth.format">Format: <code>key:tenant:scope,scope</code>, entries separated by <code>;</code>. Entries that do not parse are skipped. Keys are read at startup; rotate by changing the variable and restarting.</p>
+<div class="widget" id="keybuilder">
+  <h4>Key builder</h4>
+  <div id="kb-rows"></div>
+  <div class="field"><button type="button" class="tool" id="kb-add">+ Add a key</button></div>
+  <div class="out" id="kb-out"></div>
+</div>
+<div class="tablewrap" data-claim="api.routes api.scope.500 api.scope.admin"><table>
+<thead><tr><th>Scope</th><th>Allows</th><th>If missing</th></tr></thead>
+<tbody>
+<tr><td><code>predict</code></td><td><code>/predict</code>, <code>/predict/batch</code>, <code>/predict/async*</code></td><td><code>500</code></td></tr>
+<tr><td><code>read_models</code></td><td><code>/models</code></td><td><code>500</code></td></tr>
+<tr><td><code>admin</code></td><td><code>/admin/*</code>, <code>/debug/*</code></td><td><code>403</code></td></tr>
+<tr><td>(none)</td><td><code>/jobs/{id}</code> works with any valid key</td><td>n/a</td></tr>
+</tbody></table></div>
+<p data-claim="auth.devkeys">With <code>API_KEYS</code> unset: <code>dev-key</code> has <code>predict</code> and <code>read_models</code>; <code>admin-key</code> adds <code>admin</code>.</p>
+<p data-claim="auth.prodguard">With <code>ENV=production</code> and no <code>API_KEYS</code>, startup fails with <code>API_KEYS must be set in production</code>.</p>
+
+<h2 id="execution-and-timeouts">Execution and timeouts</h2>
+<p>Two files under <code>app/config/</code>, both read at startup.</p>
+<pre><code># app/config/execution.py
+EXECUTION_POLICY = {"echo:v1": "gpu", "echo:v2": "cpu"}
+DEFAULT_EXECUTOR = "cpu"
+
+# app/config/sla.py
+SLA_TIMEOUTS = {}                 # e.g. {"heavy_model:v1": 30.0}
+DEFAULT_TIMEOUT_S = None</code></pre>
+<ul>
+<li data-claim="exec.policy">Models not listed run on <code>cpu</code>; <code>echo:v1</code> is listed on <code>gpu</code>.</li>
+<li data-claim="exec.workers">The <code>cpu</code> pool has 8 threads by default and the <code>gpu</code> pool 2.</li>
+<li data-claim="exec.gpu.label"><code>gpu</code> is only a name for a second, smaller thread pool. It does no device placement. Putting a model on a GPU is your model code's job.</li>
+<li data-claim="exec.sla">There is no timeout by default. A per-model entry in <code>SLA_TIMEOUTS</code> applies to synchronous requests.</li>
+<li data-claim="exec.timeout">A timeout returns <code>500</code>; the thread is not stopped.</li>
+</ul>
+<h3 id="adding-a-custom-executor">Adding a custom executor</h3>
+<p data-claim="exec.custom.500 exec.nodevice">Executors need a <code>device</code> attribute. <code>OnnxExecutor</code> and <code>TritonExecutor</code> lack one, and so does any custom executor that does not set it, so a synchronous request routed to them fails with <code>500</code>. Set it yourself:</p>
+<pre><code>executor = OnnxExecutor(max_workers=4)
+executor.device = "onnx"          # required
+# register it in app/adapters/http/deps.py get_execution_policy(), then
+# reference "onnx" in EXECUTION_POLICY</code></pre>
+<p data-claim="exec.triton.local"><code>TritonExecutor</code> keeps its URL but never uses it: it runs your function in a local thread pool and sends nothing to Triton. To use Triton, call its client from your model's <code>predict()</code>.</p>
+
+<h2 id="routing-rules">Routing rules</h2>
+<p>See <a href="traffic.html">Route traffic</a>. <span data-claim="route.defaults route.readonce">The rules are the <code>ROUTES</code> dictionary in <code>app/config/routing.py</code>, read at startup.</span></p>
+
+<h2 id="storage">Storage</h2>
+<div class="tablewrap" data-claim="job.store"><table>
+<thead><tr><th><code>DATABASE_URL</code></th><th>Job store</th></tr></thead>
+<tbody>
+<tr><td>unset</td><td>SQLite (<code>app/instance/jobs.db</code>)</td></tr>
+<tr><td>set</td><td>Postgres through asyncpg</td></tr>
+</tbody></table></div>
+<p data-claim="infra.loaders">Artifact loaders (<code>LocalModelLoader</code>, <code>S3ModelLoader</code>) exist as helpers for your own <code>build_pipeline()</code> to call. The server never picks one for you, and the CLI uses neither.</p>

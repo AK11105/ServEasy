@@ -1,0 +1,63 @@
+---
+title: How it works
+nav: How it works
+desc: The architecture of ServEasy explained with interactive diagrams: layers, a request's journey, the inference pipeline, the model registry and executors.
+---
+<div class="eyebrow">Learn</div>
+<h1>How it works</h1>
+<p class="lede">A mental model in five pieces. Read it once and the rest of the docs, and the code, will make sense.</p>
+
+<h2 id="the-big-picture">The big picture</h2>
+<p>The code is split into layers. Requests enter at the top; each layer only knows about the ones below it. Click a box.</p>
+{{scene:layers}}
+<p data-claim="arch.layering">The rule: nothing in <code>app/domain</code> or <code>app/services</code> imports the HTTP layer or FastAPI. That is why you can reuse the services and pipeline outside a web server.</p>
+
+<h2 id="a-requests-journey">A request's journey</h2>
+<p>The same diagram as the home page. It is the single most useful picture of the server.</p>
+{{scene:request}}
+<div class="callout"><b>i</b><div><p data-claim="api.requestid">The order of the first three gates matters: auth, then rate limit, then payload size. A request stopped by any of them never reaches the handler, so it gets no <code>X-Request-ID</code> and no access-log line.</p></div></div>
+
+<h2 id="the-inference-pipeline">The inference pipeline</h2>
+<p>Every model is wrapped in the same four stages. You only write the ones you need; identity versions fill the rest.</p>
+{{scene:pipeline}}
+<ul>
+<li>The pipeline is built once by your <code>build_pipeline()</code> and then reused for every request.</li>
+<li data-claim="api.validator.500">The validator sees the <em>preprocessed</em> input, so it can check shapes in the model's own format. Its rejection currently becomes a <code>500</code>.</li>
+<li>Batches run the single-item path once per item, in order.</li>
+</ul>
+
+<h2 id="the-model-registry">The model registry</h2>
+<p>The registry is the server's list of models. It is built when the server starts.</p>
+<ul>
+<li data-claim="infra.registry.models">It starts with the built-in <code>echo</code> models, then scans <code>./models/&lt;name&gt;/&lt;version&gt;/definition.py</code>. A definition that fails to import is skipped with a warning, and the rest still load.</li>
+<li data-claim="api.ready.503">At startup every pipeline is built ("warmed up") before the server accepts traffic. A model that fails is skipped by the readiness check.</li>
+<li data-claim="api.memory">The registry keeps pipelines in an LRU cache. It supports a cap, but the server never sets one, so nothing is evicted and <code>max_loaded</code> reads <code>null</code>.</li>
+<li data-claim="reload.discover reload.noedit">Reload rebuilds one pipeline and rescans for new models. It does not re-import code that is already loaded, so edits need a restart.</li>
+</ul>
+
+<h2 id="executors">Executors</h2>
+<p>An executor is a thread pool. The execution policy maps each <code>model:version</code> to one.</p>
+<ul>
+<li data-claim="exec.policy exec.workers">Two pools exist: <code>cpu</code> (8 threads) and <code>gpu</code> (2). Models not in the policy use <code>cpu</code>.</li>
+<li data-claim="exec.gpu.label"><code>gpu</code> is a label and a smaller pool, nothing more.</li>
+<li data-claim="exec.sync.blocks">For synchronous requests the handler waits for the result on the server's event loop. A slow model therefore delays other requests in the same process; use <a href="async.html">async jobs</a> for slow work.</li>
+<li data-claim="exec.sla">Timeouts are opt-in: there is none unless you add one in <code>sla.py</code>.</li>
+<li data-claim="exec.timeout">When one fires, the request gets <code>500</code>, but the thread keeps running until the model finishes.</li>
+</ul>
+
+<h2 id="jobs">Jobs</h2>
+<p>Every prediction, sync or async, gets a job record. For async work the job is also the handle you poll. The full story, with the state machine, is on <a href="async.html">Async jobs</a>.</p>
+<p data-claim="api.sync.makes.job">Synchronous requests create one as well, which is why you can find them in the job store.</p>
+
+<h2 id="security-in-one-screen">Security in one screen</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Layer</th><th>What it does</th></tr></thead>
+<tbody>
+<tr data-claim="auth.format api.auth.401"><td>API keys</td><td>Each key maps to a tenant and scopes. Unknown keys get <code>401</code>.</td></tr>
+<tr data-claim="api.scope.admin api.scope.500"><td>Scopes</td><td><code>predict</code>, <code>read_models</code>, <code>admin</code>. Missing <code>admin</code> is <code>403</code>; the others are currently <code>500</code>.</td></tr>
+<tr data-claim="rate.predict rate.models"><td>Rate limits</td><td>Per tenant, on <code>/predict</code> (10/s) and <code>/models</code> (2/s) only.</td></tr>
+<tr data-claim="api.payload.413"><td>Payload guard</td><td>Rejects POST bodies over 1,000,000 bytes.</td></tr>
+<tr data-claim="auth.prodguard"><td>Production guard</td><td>Refuses to start in production without real keys.</td></tr>
+<tr data-claim="api.jobs"><td>Not covered</td><td>Jobs are not tenant-scoped: any valid key can read any job.</td></tr>
+</tbody></table></div>
+<p>For the CLI's file-loading risks, see <a href="cli.html#will-my-file-be-loaded">Will my file be loaded?</a></p>

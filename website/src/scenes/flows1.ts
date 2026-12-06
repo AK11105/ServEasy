@@ -1,0 +1,187 @@
+import type { SceneDef } from './types';
+import { c, bounce } from './util';
+
+const X5 = [15, 211, 407, 603, 799];
+
+// --------------------------------------------------------------------------- the life of a request
+export const request: SceneDef = {
+  id: 'request', mode: 'pin', scroll: 80, w: 1000, h: 372,
+  label: 'The life of a synchronous POST /predict request',
+  nodes: [
+    { id: 'client', label: 'Your app', sub: 'the caller', x: X5[0], y: 40, icon: 'client' },
+    { id: 'auth', label: 'Auth', sub: 'X-API-Key', x: X5[1], y: 40, icon: 'key' },
+    { id: 'rate', label: 'Rate limit', sub: 'per tenant', x: X5[2], y: 40, icon: 'gauge' },
+    { id: 'payload', label: 'Size guard', sub: 'body size', x: X5[3], y: 40, icon: 'box' },
+    { id: 'handler', label: 'Handler', sub: 'schema, scope', x: X5[4], y: 40, icon: 'server' },
+    { id: 'routing', label: 'Routing', sub: 'pick a version', x: X5[4], y: 250, icon: 'fork' },
+    { id: 'job', label: 'Job', sub: 'job store', x: X5[3], y: 250, icon: 'doc' },
+    { id: 'executor', label: 'Executor', sub: 'thread pool', x: X5[2], y: 250, icon: 'cpu' },
+    { id: 'pipeline', label: 'Pipeline', sub: 'pre, model, post', x: X5[1], y: 250, icon: 'bolt' },
+    { id: 'result', label: 'Record', sub: 'metrics, log', x: X5[0], y: 250, icon: 'activity' },
+  ],
+  edges: [
+    { id: 'e1', from: 'client', to: 'auth' }, { id: 'e2', from: 'auth', to: 'rate' }, { id: 'e3', from: 'rate', to: 'payload' },
+    { id: 'e4', from: 'payload', to: 'handler' }, { id: 'e5', from: 'handler', to: 'routing', how: 'bt' }, { id: 'e6', from: 'routing', to: 'job' },
+    { id: 'e7', from: 'job', to: 'executor' }, { id: 'e8', from: 'executor', to: 'pipeline' }, { id: 'e9', from: 'pipeline', to: 'result' },
+    { id: 'e10', from: 'result', to: 'client', how: 'tb' },
+  ],
+  badges: [
+    { id: 'b401', node: 'auth', text: '401' }, { id: 'b429', node: 'rate', text: '429' }, { id: 'b413', node: 'payload', text: '413' },
+    { id: 'b422', node: 'handler', text: '422' }, { id: 'b200', node: 'client', text: '200', kind: 'ok' },
+  ],
+  tokens: [
+    { id: 'req', label: 'POST /predict', at: 'client' },
+    { id: 'g1', label: 'no key', kind: 'bad', hidden: true }, { id: 'g2', label: '11th in a second', kind: 'bad', hidden: true },
+    { id: 'g3', label: 'huge body', kind: 'bad', hidden: true }, { id: 'g4', label: 'bad body', kind: 'bad', hidden: true },
+  ],
+  steps: [
+    { at: 'client', title: 'Your app sends the request',
+      text: 'A <code>POST /predict</code> with an <code>X-API-Key</code> header and a JSON body: <code>{"model":"echo","version":"v1","data":…}</code>.',
+      acts: [{ do: 'pulse', node: 'client' }] },
+    { at: 'auth', title: 'Who are you?',
+      text: c('api.auth.401', 'A missing or unknown key is stopped here with <code>401</code>.') + ' A known key maps to a tenant and a set of scopes.',
+      acts: [...bounce('g1', 'client', 'e1', 'b401', 'no key'), { do: 'go', tok: 'req', edge: 'e1', t: 1.9 }, { do: 'label', tok: 'req', text: 'tenant_a', t: 2.8 }] },
+    { at: 'rate', title: 'Are you going too fast?',
+      text: c('rate.predict', '<code>/predict</code> allows 10 requests per second per tenant; the 11th gets <code>429</code>.') + ' ' + c('rate.batch.none', 'Batch and async endpoints are not limited.'),
+      acts: [...bounce('g2', 'auth', 'e2', 'b429', 'too fast'), { do: 'go', tok: 'req', edge: 'e2', t: 1.9 }] },
+    { at: 'payload', title: 'Is the body too big?',
+      text: c('api.payload.413', 'A body over 1,000,000 bytes gets <code>413</code>.'),
+      acts: [...bounce('g3', 'rate', 'e3', 'b413', 'too big'), { do: 'go', tok: 'req', edge: 'e3', t: 1.9 }] },
+    { at: 'handler', title: 'The route handler',
+      text: c('api.requestid', 'A request ID is attached (yours from <code>X-Request-ID</code>, or a new one) and returned in the response.') + ' ' + c('api.schema.422', 'A body that does not fit the schema gets <code>422</code>.'),
+      acts: [...bounce('g4', 'payload', 'e4', 'b422', 'bad schema'), { do: 'go', tok: 'req', edge: 'e4', t: 1.9 }, { do: 'label', tok: 'req', text: 'request_id set', t: 2.8 }] },
+    { at: 'routing', title: 'Which version?',
+      text: c('route.explicit', 'If you sent <code>version</code>, it is used as is.') + ' Otherwise the routing rule for the model decides. ' + c('api.noroute.500', 'No rule gives <code>500</code>.'),
+      acts: [{ do: 'go', tok: 'req', edge: 'e5' }, { do: 'label', tok: 'req', text: 'echo:v1', t: 0.9 }, { do: 'pulse', node: 'routing', t: 0.9 }] },
+    { at: 'job', title: 'A job record is created',
+      text: c('api.sync.makes.job', 'Synchronous requests also create a job record') + ', so every prediction is traceable.',
+      acts: [{ do: 'go', tok: 'req', edge: 'e6' }, { do: 'label', tok: 'req', text: 'job created', t: 0.9 }, { do: 'pulse', node: 'job', t: 0.9 }] },
+    { at: 'executor', title: 'Which thread pool?',
+      text: c('exec.policy', 'The execution policy maps <code>model:version</code> to an executor; <code>echo:v1</code> uses <code>gpu</code>, everything unlisted uses <code>cpu</code>.') + ' ' + c('exec.sync.blocks', 'The handler waits for the result on the server’s event loop.'),
+      acts: [{ do: 'go', tok: 'req', edge: 'e7' }, { do: 'label', tok: 'req', text: 'gpu pool', t: 0.9 }, { do: 'pulse', node: 'executor', t: 0.9 }] },
+    { at: 'pipeline', title: 'The model runs',
+      text: 'Preprocess, validate, <code>predict()</code>, postprocess. See <a href="how-it-works.html#the-inference-pipeline">the pipeline</a>.',
+      acts: [{ do: 'go', tok: 'req', edge: 'e8' }, { do: 'label', tok: 'req', text: 'preprocess', t: 1.0 }, { do: 'label', tok: 'req', text: 'validate', t: 1.5 }, { do: 'label', tok: 'req', text: 'predict()', t: 2.0 }, { do: 'label', tok: 'req', text: 'postprocess', t: 2.5 }] },
+    { at: 'result', title: 'Bookkeeping',
+      text: 'The job is marked finished. ' + c('obs.metrics', 'Request, error and latency metrics are updated') + ' and a <code>PredictionCompleted</code> log line is written.',
+      acts: [{ do: 'go', tok: 'req', edge: 'e9' }, { do: 'label', tok: 'req', text: 'result', kind: 'ok', t: 0.9 }, { do: 'pulse', node: 'result', t: 0.9 }] },
+    { at: 'client', title: 'Back to you',
+      text: c('api.predict', '<code>200</code> with <code>{"result": …}</code>.') + ' The job ID is not in the response.',
+      acts: [{ do: 'go', tok: 'req', edge: 'e10', dur: 1.1 }, { do: 'badge', id: 'b200', t: 1.1 }] },
+  ],
+};
+
+// --------------------------------------------------------------------------- async
+export const asyncFlow: SceneDef = {
+  id: 'async', mode: 'pin', scroll: 80, w: 1000, h: 372,
+  label: 'How an asynchronous job moves through the system',
+  nodes: [
+    { id: 'client', label: 'Your app', sub: 'the caller', x: 15, y: 40, icon: 'client' },
+    { id: 'api', label: 'API server', sub: 'POST /predict/async', x: 265, y: 40, icon: 'server' },
+    { id: 'queue', label: 'Queue', sub: 'Redis (arq) or local', x: 515, y: 40, icon: 'queue' },
+    { id: 'worker', label: 'Worker', sub: 'arq, or the API process', x: 765, y: 40, icon: 'cpu' },
+    { id: 'store', label: 'Job store', sub: 'SQLite or Postgres', x: 265, y: 250, icon: 'db' },
+  ],
+  edges: [
+    { id: 'f1', from: 'client', to: 'api' }, { id: 'f2', from: 'api', to: 'store', how: 'bt' }, { id: 'f3', from: 'api', to: 'queue' },
+    { id: 'f4', from: 'queue', to: 'worker' }, { id: 'f5', from: 'worker', to: 'store', how: 'br' }, { id: 'f6', from: 'client', to: 'store', how: 'bl', dashed: true, label: 'poll' },
+  ],
+  tokens: [
+    { id: 'req', label: 'POST + version', at: 'client' },
+    { id: 'jid', label: 'job_id', kind: 'ok', hidden: true },
+    { id: 'rec', label: 'created', kind: 'warn', hidden: true },
+    { id: 'msg', label: 'job', hidden: true },
+    { id: 'poll', label: 'GET status', hidden: true },
+  ],
+  steps: [
+    { at: 'client', title: 'Submit',
+      text: '<code>POST /predict/async</code> with the model, a <b>version</b> and your data. ' + c('api.async.noversion.500', 'Async endpoints do not apply routing, so leaving out <code>version</code> returns <code>500</code>.'),
+      acts: [{ do: 'pulse', node: 'client' }] },
+    { at: 'api', title: 'The API accepts it',
+      text: c('api.async.submit', 'It answers right away with <code>200</code> and a <code>job_id</code>') + ' (not 202). ' + c('rate.batch.none', 'Async endpoints are not rate limited.'),
+      acts: [{ do: 'go', tok: 'req', edge: 'f1' }, { do: 'spawn', tok: 'jid', node: 'api', t: 1.0 }, { do: 'go', tok: 'jid', edge: 'f1', rev: true, t: 1.4, dur: 0.9 }, { do: 'drop', tok: 'req', t: 1.0 }] },
+    { at: 'store', title: 'A job record is written',
+      text: 'Status starts as <code>created</code> and moves to <code>pending</code> straight away. ' + c('job.statuses', 'The statuses are created, pending, running, succeeded, failed and cancelled.'),
+      acts: [{ do: 'drop', tok: 'jid', t: 0 }, { do: 'spawn', tok: 'rec', node: 'api' }, { do: 'go', tok: 'rec', edge: 'f2', t: 0.4 }, { do: 'label', tok: 'rec', text: 'pending', t: 1.5 }, { do: 'pulse', node: 'store', t: 1.3 }] },
+    { at: 'queue', title: 'The job is queued',
+      text: c('job.store', 'With <code>REDIS_URL</code> set, the job goes to an arq queue in Redis.') + ' Without it, the API server starts an in-process task instead. No other setup changes.',
+      acts: [{ do: 'spawn', tok: 'msg', node: 'api' }, { do: 'go', tok: 'msg', edge: 'f3', t: 0.4 }, { do: 'pulse', node: 'queue', t: 1.3 }] },
+    { at: 'worker', title: 'A worker runs it',
+      text: c('job.worker', 'The arq worker runs up to 10 jobs at once with a 300 second job timeout.') + ' The job becomes <code>running</code>.',
+      acts: [{ do: 'go', tok: 'msg', edge: 'f4' }, { do: 'pulse', node: 'worker', t: 0.9 }, { do: 'label', tok: 'rec', text: 'running', t: 0.9 }] },
+    { at: 'store', title: 'The result is saved',
+      text: '<code>succeeded</code> with a <code>result</code>, or <code>failed</code> with an <code>error_message</code>. ' + c('api.async.badversion', 'An unknown model or version is accepted at submit time and the job then fails.'),
+      acts: [{ do: 'go', tok: 'msg', edge: 'f5' }, { do: 'label', tok: 'rec', text: 'succeeded', kind: 'ok', t: 0.9 }, { do: 'drop', tok: 'msg', t: 1.0 }, { do: 'pulse', node: 'store', t: 0.9 }] },
+    { at: 'client', title: 'You poll',
+      text: c('api.async.status', '<code>GET /predict/async/{job_id}</code> returns <code>job_id, status, model, version, created_at, result, error_message</code>.') + ' ' + c('api.async.unknown.404', 'An unknown ID returns <code>404</code>.'),
+      acts: [{ do: 'spawn', tok: 'poll', node: 'client' }, { do: 'go', tok: 'poll', edge: 'f6', t: 0.4 }, { do: 'label', tok: 'poll', text: '200 · succeeded', kind: 'ok', t: 1.4 }, { do: 'go', tok: 'poll', edge: 'f6', rev: true, t: 1.8 }] },
+  ],
+};
+
+// --------------------------------------------------------------------------- job states
+export const jobstates: SceneDef = {
+  id: 'jobstates', mode: 'play', w: 1000, h: 330,
+  label: 'Job status transitions',
+  nodes: [
+    { id: 'created', label: 'created', x: 15, y: 80, w: 140, h: 56, shape: 'pill' },
+    { id: 'pending', label: 'pending', x: 210, y: 80, w: 140, h: 56, shape: 'pill' },
+    { id: 'running', label: 'running', x: 405, y: 80, w: 140, h: 56, shape: 'pill' },
+    { id: 'succeeded', label: 'succeeded', x: 700, y: 20, w: 160, h: 56, shape: 'pill', kind: 'ok' },
+    { id: 'failed', label: 'failed', x: 700, y: 140, w: 160, h: 56, shape: 'pill', kind: 'bad' },
+    { id: 'cancelled', label: 'cancelled', x: 405, y: 250, w: 140, h: 56, shape: 'pill', dim: true },
+  ],
+  edges: [
+    { id: 't1', from: 'created', to: 'pending' }, { id: 't2', from: 'pending', to: 'running' },
+    { id: 't3', from: 'running', to: 'succeeded', how: 'rl' }, { id: 't4', from: 'running', to: 'failed', how: 'rl' },
+    { id: 't5', from: 'pending', to: 'cancelled', how: 'bt', dashed: true }, { id: 't6', from: 'running', to: 'cancelled', how: 'bt', dashed: true },
+  ],
+  badges: [{ id: 'never', node: 'cancelled', text: 'never set', kind: 'warn' }],
+  tokens: [{ id: 'job', label: 'job', at: 'created' }, { id: 'job2', label: 'job', hidden: true }],
+  steps: [
+    { at: 'created', title: 'created', text: 'The job record exists. This state lasts only a moment.', acts: [{ do: 'pulse', node: 'created' }] },
+    { at: 'pending', title: 'pending', text: 'Waiting to be picked up by a worker or an in-process task.', acts: [{ do: 'go', tok: 'job', edge: 't1' }] },
+    { at: 'running', title: 'running', text: 'Execution has started.', acts: [{ do: 'go', tok: 'job', edge: 't2' }] },
+    { at: 'succeeded', title: 'succeeded', text: '<code>result</code> is filled in. This is the happy ending.', acts: [{ do: 'go', tok: 'job', edge: 't3' }, { do: 'label', tok: 'job', text: 'result', kind: 'ok', t: 0.9 }] },
+    { at: 'failed', title: 'failed',
+      text: '<code>error_message</code> is filled in. ' + c('job.reaper.startup', 'Jobs still <code>running</code> after 10 minutes are failed on API startup,') + ' ' + c('job.worker', 'and every 10 minutes by a worker cron job.'),
+      acts: [{ do: 'spawn', tok: 'job2', node: 'running' }, { do: 'go', tok: 'job2', edge: 't4', t: 0.4 }, { do: 'label', tok: 'job2', text: 'error_message', kind: 'bad', t: 1.3 }] },
+    { at: 'cancelled', title: 'cancelled (never used)',
+      text: c('job.cancelled.unused', 'The status exists in the code, but nothing ever sets it.') + ' There is no cancel endpoint.',
+      acts: [{ do: 'badge', id: 'never', t: 0.2 }, { do: 'pulse', node: 'cancelled', t: 0.2 }] },
+  ],
+};
+
+// --------------------------------------------------------------------------- pipeline
+export const pipeline: SceneDef = {
+  id: 'pipeline', mode: 'play', w: 1000, h: 190,
+  label: 'The four stages of an inference pipeline',
+  nodes: [
+    { id: 'in', label: 'Raw input', sub: 'from the request', x: 10, y: 60, w: 170, shape: 'pill', icon: 'file' },
+    { id: 'pre', label: 'Preprocess', sub: 'transform()', x: 215, y: 60, w: 170, icon: 'tool' },
+    { id: 'val', label: 'Validate', sub: 'validate()', x: 420, y: 60, w: 170, icon: 'shield' },
+    { id: 'model', label: 'Model', sub: 'predict()', x: 625, y: 60, w: 170, icon: 'bolt' },
+    { id: 'post', label: 'Postprocess', sub: 'transform()', x: 830, y: 60, w: 160, icon: 'edit' },
+  ],
+  edges: [
+    { id: 'q1', from: 'in', to: 'pre' }, { id: 'q2', from: 'pre', to: 'val' }, { id: 'q3', from: 'val', to: 'model' }, { id: 'q4', from: 'model', to: 'post' },
+  ],
+  badges: [{ id: 'v500', node: 'val', text: '500 today', kind: 'warn' }],
+  tokens: [
+    { id: 'd', label: '{"features":["1","2","3"]}', at: 'in' },
+    { id: 'bad', label: 'wrong shape', kind: 'bad', hidden: true },
+  ],
+  note: 'The values in the token are an illustrative example, not output from a real model.',
+  steps: [
+    { at: 'in', title: 'Raw input', text: 'Whatever JSON your client put in <code>data</code>, for example <code>{"features": ["1", "2", "3"]}</code>.', acts: [{ do: 'pulse', node: 'in' }] },
+    { at: 'pre', title: 'Preprocessor', text: 'Turns raw input into what the model wants, for example <code>[1.0, 2.0, 3.0]</code>. <code>IdentityPreprocessor</code> passes data through unchanged.',
+      acts: [{ do: 'go', tok: 'd', edge: 'q1' }, { do: 'label', tok: 'd', text: '[1.0, 2.0, 3.0]', t: 0.9 }] },
+    { at: 'val', title: 'Validator',
+      text: 'Rejects bad input by raising <code>ValidationError</code>. ' + c('api.validator.500', 'Today that surfaces to the client as <code>500</code>, not <code>400</code>.') + ' See <a href="help.html#known-issues">known issues</a>.',
+      acts: [{ do: 'go', tok: 'd', edge: 'q2' }, { do: 'label', tok: 'd', text: 'valid', kind: 'ok', t: 0.9 },
+        { do: 'spawn', tok: 'bad', node: 'pre', t: 1.2 }, { do: 'go', tok: 'bad', edge: 'q2', t: 1.5, dur: 0.7 }, { do: 'reject', tok: 'bad', t: 2.25 }, { do: 'badge', id: 'v500', fade: 1.6, t: 2.25 }] },
+    { at: 'model', title: 'Model', text: 'Your code. <code>build_pipeline()</code> loads the weights once; <code>predict()</code> runs per request, for example returning <code>0.87</code>.',
+      acts: [{ do: 'go', tok: 'd', edge: 'q3' }, { do: 'label', tok: 'd', text: '0.87', kind: 'info', t: 0.9 }, { do: 'pulse', node: 'model', t: 0.9 }] },
+    { at: 'post', title: 'Postprocessor', text: 'Shapes the answer for the client, for example <code>{"label": "positive", "score": 0.87}</code>. That becomes <code>result</code>.',
+      acts: [{ do: 'go', tok: 'd', edge: 'q4' }, { do: 'label', tok: 'd', text: '{"label":"positive","score":0.87}', kind: 'ok', t: 0.9 }] },
+  ],
+};

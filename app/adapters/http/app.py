@@ -104,7 +104,7 @@ def create_app() -> FastAPI:
         )
 
     app = FastAPI(
-        title="Inference Engine",
+        title="ServEasy",
         version="0.1.0",
         lifespan=lifespan,
     )

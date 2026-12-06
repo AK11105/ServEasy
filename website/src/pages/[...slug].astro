@@ -1,0 +1,28 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Scene from '../components/Scene.astro';
+import { GROUPS, loadPages, BASE, withBase } from '../lib/pages';
+
+export function getStaticPaths() {
+  return loadPages().map((p) => ({ params: { slug: p.id === 'index' ? undefined : p.id }, props: { id: p.id } }));
+}
+const pages = loadPages();
+const { id } = Astro.props;
+const pg = pages.find((p) => p.id === id);
+const order = GROUPS.flatMap(([, ids]) => ids);
+const idx = order.indexOf(id);
+const prev = idx > 0 ? pages.find((p) => p.id === order[idx - 1]) : null;
+const next = idx < order.length - 1 ? pages.find((p) => p.id === order[idx + 1]) : null;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const nav = GROUPS.map(([g, ids]) => `<div class="navgroup"><div class="navlabel">${g}</div><ul>` +
+  ids.map((i) => { const p = pages.find((x) => x.id === i); return `<li><a href="${BASE}/${i}.html"${i === id ? ' aria-current="page"' : ''}>${esc(p.meta.nav ?? p.meta.title)}</a></li>`; }).join('') + '</ul></div>').join('');
+const toc = pg.toc.map((t) => `<li class="l${t.level}"><a href="#${t.id}">${esc(t.text)}</a></li>`).join('');
+const title = pg.meta.title + (id === 'index' ? '' : ' · ServEasy');
+---
+<Layout title={title} desc={pg.meta.desc ?? ''} pageid={id} nav={nav} toc={toc}>
+  {pg.segments.map((s) => ('scene' in s ? <Scene name={s.scene} /> : <Fragment set:html={withBase(s.html)} />))}
+  <nav class="prevnext" aria-label="Previous and next page">
+    {prev ? <a class="prev" href={`${BASE}/${prev.id}.html`}><span>Previous</span>{prev.meta.title}</a> : <span />}
+    {next ? <a class="next" href={`${BASE}/${next.id}.html`}><span>Next</span>{next.meta.title}</a> : <span />}
+  </nav>
+</Layout>

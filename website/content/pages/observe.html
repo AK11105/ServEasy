@@ -1,0 +1,58 @@
+---
+title: Observe
+nav: Observe
+desc: Prometheus metrics, structured JSON logs, the logs command and optional OpenTelemetry tracing: what each one covers and what it misses.
+---
+<div class="eyebrow">Guide</div>
+<h1>See what it is doing</h1>
+<p class="lede">Three signals: metrics for trends, logs for events, traces for one request's path. Know what each one covers, because some of it is narrower than you would guess.</p>
+
+<div class="callout warn"><b>!</b><div><p data-claim="obs.metrics.syncOnly"><strong>Synchronous requests only.</strong> Request, error and latency metrics are recorded by the synchronous prediction path. Async jobs, whether run in-process or by the worker, are not counted.</p></div></div>
+
+{{scene:observe}}
+<h2 id="metrics">Metrics</h2>
+<p data-claim="api.public">Prometheus text format at <code>GET /metrics</code>, no key needed.</p>
+<p data-claim="obs.metrics.labels">Request metrics are labelled by <code>model</code>, <code>version</code> and <code>tenant</code>; errors add <code>error_type</code>; executor gauges are labelled by <code>device</code>.</p>
+<div class="tablewrap" data-claim="obs.metrics"><table>
+<thead><tr><th>Metric</th><th>Type</th><th>What it counts</th></tr></thead>
+<tbody>
+<tr><td><code>inference_requests_total</code></td><td>counter</td><td>Synchronous requests; a batch counts once</td></tr>
+<tr><td><code>inference_errors_total</code></td><td>counter</td><td>Failed synchronous requests, labelled by <code>error_type</code></td></tr>
+<tr><td><code>inference_latency_seconds</code></td><td>histogram</td><td>Successful single synchronous predictions</td></tr>
+<tr><td><code>executor_inflight</code></td><td>gauge</td><td>Calls running in an executor, by device</td></tr>
+<tr><td><code>executor_timeouts_total</code></td><td>counter</td><td>Calls that hit their timeout</td></tr>
+<tr><td><code>job_queue_depth</code></td><td>gauge</td><td>Meant to be jobs waiting; see warning</td></tr>
+</tbody></table></div>
+<div class="callout warn"><b>!</b><div><p data-claim="obs.queue.leak"><code>job_queue_depth</code> goes up when a job is created and down when it starts running. With Redis, those happen in different processes, so the value you scrape only grows. Without Redis it works.</p></div></div>
+<p>Useful queries to start from:</p>
+<pre><code>rate(inference_requests_total[5m])
+rate(inference_errors_total[5m]) / rate(inference_requests_total[5m])
+histogram_quantile(0.99, sum by (le) (rate(inference_latency_seconds_bucket[5m])))</code></pre>
+<h3 id="the-dashboard">The dashboard</h3>
+<p data-claim="obs.dashboard obs.dashboard.title">Start the stack with the observability profile and Grafana is provisioned with a dashboard, and Prometheus scrapes <code>api:8000</code>. The dashboard is titled “ServEasy”.</p>
+<pre><code>bash dev.sh --observability        # Grafana on :3000, Prometheus on :9090</code></pre>
+<p data-claim="ops.obs.ports">Those are the host ports the Compose file publishes.</p>
+
+<h2 id="logs">Logs</h2>
+<p data-claim="obs.logsinks">Logs are JSON on stdout. Errors also go to <code>logs/error.log</code>, and outside production every event is also stored in a SQLite file that the <code>logs</code> command reads.</p>
+<p data-claim="obs.logshape">A prediction produces a line like this (field order may vary):</p>
+<pre><code>{"timestamp": "…", "level": "INFO", "message": "PredictionCompleted",
+ "event": "PredictionCompleted", "component": "PredictionService",
+ "request_id": "…", "job_id": "…", "model_id": "echo", "version": "v1",
+ "tenant_id": "tenant_dev", "latency_ms": 3.2, "status": "success"}</code></pre>
+<p data-claim="obs.events">Events you can filter on include <code>ServerStarted</code>, <code>ServerStopped</code>, <code>HTTPRequestCompleted</code>, <code>PredictionReceived</code>, <code>PredictionStarted</code>, <code>PredictionCompleted</code>, <code>PredictionFailed</code>, <code>ExecutorSelected</code>, <code>ModelLoaded</code>, <code>AsyncJobQueued</code>, <code>AsyncJobStarted</code>, <code>AsyncJobCompleted</code>, <code>AsyncJobFailed</code> and the CLI's <code>Deployment*</code> events.</p>
+<p data-claim="api.requestid">Send an <code>X-Request-ID</code> to correlate your own logs; the server echoes it back and logs it. Requests rejected by auth, rate limiting or the size check are stopped before that point and get no request ID.</p>
+
+<h3 id="query-them-with-the-logs-command">Query them with <code>serveasy logs</code></h3>
+<pre><code>serveasy logs --level ERROR --since 24h
+serveasy logs --event PredictionFailed --since 1h --format json
+serveasy logs --request-id abc-123
+serveasy logs --stats
+serveasy logs --purge --older-than 7d --yes</code></pre>
+<p data-claim="cli.flags.logs">Filters: <code>--event --component --model --request-id --job-id --deployment-id --level --since --limit</code>. Output: <code>--format table|json</code>, <code>--follow</code>. Housekeeping: <code>--stats</code>, <code>--purge</code> with <code>--older-than</code> and <code>--yes</code>.</p>
+
+<h2 id="tracing">Tracing</h2>
+<p data-claim="obs.tracing">OpenTelemetry traces are exported over OTLP/gRPC only when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> is set. Spans cover synchronous single predictions; batch and async work has none.</p>
+<pre><code>pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-grpc opentelemetry-instrumentation-fastapi
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317</code></pre>
+<p data-claim="obs.tracing.packages">Install all three packages together. The code imports the SDK, the OTLP gRPC exporter and the FastAPI instrumentation.</p>

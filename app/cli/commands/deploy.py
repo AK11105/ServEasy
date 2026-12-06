@@ -1,4 +1,4 @@
-"""inference-engine deploy command — Phase 7: Rich output + --dry-run."""
+"""serveasy deploy command — Phase 7: Rich output + --dry-run."""
 from __future__ import annotations
 
 import json
@@ -234,7 +234,7 @@ def run_deploy(
         if interp_result is not None:
             logger.info(
                 event="LLMInterpretationCompleted", component=_COMPONENT, deployment_id=deployment_id,
-                llm_model=os.environ.get("INFERENCE_ENGINE_LLM_MODEL", _INTERPRETER_DEFAULT_MODEL),
+                llm_model=os.environ.get("SERVEASY_LLM_MODEL", _INTERPRETER_DEFAULT_MODEL),
                 latency_ms=(time.time() - interp_start) * 1000,
             )
             # --yes: use suggested_sample_input if no --sample-input was provided

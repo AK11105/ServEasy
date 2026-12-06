@@ -561,7 +561,7 @@ class TestInterpret:
     def test_uses_env_model(self, monkeypatch):
         from app.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
-        monkeypatch.setenv("INFERENCE_ENGINE_LLM_MODEL", "mixtral-8x7b-32768")
+        monkeypatch.setenv("SERVEASY_LLM_MODEL", "mixtral-8x7b-32768")
         meta = _make_meta()
         spec = _make_spec()
 

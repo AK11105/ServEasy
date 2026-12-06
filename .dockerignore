@@ -14,7 +14,6 @@ build
 
 # docs & assets (large PNGs)
 docs/
-mkdocs.yml
 
 # tests
 tests/

@@ -44,7 +44,7 @@ def setup_tracing(app=None) -> None:
     from opentelemetry.sdk.resources import Resource, SERVICE_NAME
 
     endpoint = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "").strip()
-    service_name = os.environ.get("OTEL_SERVICE_NAME", "inference-engine")
+    service_name = os.environ.get("OTEL_SERVICE_NAME", "serveasy")
 
     resource = Resource.create({SERVICE_NAME: service_name})
     provider = TracerProvider(resource=resource)
@@ -68,7 +68,7 @@ def setup_tracing(app=None) -> None:
             pass
 
 
-def get_tracer(name: str = "inference_engine"):
+def get_tracer(name: str = "serveasy"):
     """
     Return a tracer.  Always safe to call — returns a no-op tracer when
     opentelemetry is not installed.

@@ -1,4 +1,4 @@
-"""CLI entry point for inference-engine."""
+"""CLI entry point for serveasy."""
 from __future__ import annotations
 
 import argparse
@@ -16,15 +16,15 @@ def main() -> None:
         atexit.register(listener.stop)
 
     parser = argparse.ArgumentParser(
-        prog="inference-engine",
-        description="Inference Engine CLI",
+        prog="serveasy",
+        description="ServEasy CLI",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # deploy subcommand
     deploy_parser = subparsers.add_parser(
         "deploy",
-        help="Deploy a trained model artifact to the inference engine.",
+        help="Deploy a trained model artifact to ServEasy.",
     )
     deploy_parser.add_argument("artifact", help="Path to the model artifact (.pkl, .joblib, etc.)")
     deploy_parser.add_argument("--name", help="Model name (default: derived from filename)")
@@ -64,16 +64,16 @@ def main() -> None:
         help="Query the persistent structured event log.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""examples:
-  inference-engine logs --deployment-id abc123
-  inference-engine logs --event PredictionFailed --since 1h
-  inference-engine logs --request-id xyz-456
-  inference-engine logs --level ERROR --since 24h
-  inference-engine logs --component PredictionService --since 30m
-  inference-engine logs --follow
-  inference-engine logs --deployment-id abc123 --format json
-  inference-engine logs --event DeploymentFailed --limit 10
-  inference-engine logs --stats
-  inference-engine logs --purge --older-than 7d""",
+  serveasy logs --deployment-id abc123
+  serveasy logs --event PredictionFailed --since 1h
+  serveasy logs --request-id xyz-456
+  serveasy logs --level ERROR --since 24h
+  serveasy logs --component PredictionService --since 30m
+  serveasy logs --follow
+  serveasy logs --deployment-id abc123 --format json
+  serveasy logs --event DeploymentFailed --limit 10
+  serveasy logs --stats
+  serveasy logs --purge --older-than 7d""",
     )
     logs_parser.add_argument("--event", dest="event", help="Filter by event name, prefix match (e.g. PredictionCompleted)")
     logs_parser.add_argument("--component", dest="component", help="Filter by component (e.g. PredictionService)")

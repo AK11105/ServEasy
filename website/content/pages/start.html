@@ -1,0 +1,66 @@
+---
+title: Get started
+nav: Get started
+desc: Install ServEasy, start the server and send your first prediction request in about two minutes.
+---
+<div class="eyebrow">Learn</div>
+<h1>Get started</h1>
+<p class="lede">Three steps: install, start, ask. You need nothing running besides Python. No Redis, no Postgres, no Docker.</p>
+
+<div class="chips"><span class="chip">About 2 minutes</span><span class="chip plain" data-claim="ops.python">Python 3.12 or newer</span><span class="chip plain">Git and <a href="https://github.com/astral-sh/uv">uv</a> (or pip)</span></div>
+
+{{scene:journey}}
+<ol class="steps">
+<li>
+<h3>Install</h3>
+<div class="tabs">
+<div class="tabpanel" data-tab="uv (recommended)"><pre><code>git clone https://github.com/AK11105/ServEasy.git
+cd ServEasy
+uv sync</code></pre></div>
+<div class="tabpanel" data-tab="pip"><pre><code>git clone https://github.com/AK11105/ServEasy.git
+cd ServEasy
+python -m venv .venv
+. .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -e .</code></pre></div>
+</div>
+</li>
+<li>
+<h3>Start the server</h3>
+<pre><code>uv run uvicorn app.adapters.http.app:app --reload</code></pre>
+<p data-claim="job.store">With no <code>DATABASE_URL</code> or <code>REDIS_URL</code> set, jobs are stored in SQLite and async work runs inside the server process.</p>
+<p>Check it is alive, in a second terminal:</p>
+<pre><code>curl http://localhost:8000/health</code></pre>
+<p data-claim="api.health">You should see <code>{"status":"ok"}</code>.</p>
+</li>
+<li>
+<h3>Ask for a prediction</h3>
+<p data-claim="route.defaults">A built-in <code>echo</code> model ships with two versions, <code>v1</code> and <code>v2</code>, so you can try the API before you have a model of your own.</p>
+<pre><code>curl -X POST http://localhost:8000/predict \
+  -H "X-API-Key: dev-key" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "echo", "version": "v1", "data": "hello"}'</code></pre>
+<p data-claim="api.predict">The answer is <code>{"result":"hello"}</code>. The echo model gives back what you sent.</p>
+</li>
+</ol>
+
+<div class="callout ok"><b>✓</b><div><p><strong>You have a working inference server.</strong> Open <a href="http://localhost:8000/playground">localhost:8000/playground</a> for a point-and-click version of the request above<span data-claim="ops.playground">; it needs no key to load and pre-fills <code>dev-key</code></span>, and <a href="http://localhost:8000/docs">localhost:8000/docs</a> for the interactive OpenAPI page.</p></div></div>
+
+<h2 id="about-the-development-keys">About the development keys</h2>
+<p data-claim="auth.devkeys">When <code>API_KEYS</code> is not set, two keys work out of the box: <code>dev-key</code> (scopes <code>predict</code>, <code>read_models</code>) and <code>admin-key</code> (the same plus <code>admin</code>).</p>
+<p data-claim="auth.prodguard">They are for your laptop only: with <code>ENV=production</code> and no <code>API_KEYS</code>, the server refuses to start. See <a href="config.html#api-keys-and-scopes">API keys and scopes</a>.</p>
+
+<h2 id="next-serve-your-own-model">Next: serve your own model</h2>
+<div class="cards">
+  <a class="card" href="serve-a-model.html#option-a-let-the-cli-write-the-code"><span class="ctitle">With the CLI</span><p>Give it a <code>.pkl</code>, <code>.onnx</code> or PyTorch file. An LLM writes the loading code and the CLI checks that it runs. Needs a Groq API key.</p><span class="go">Option A →</span></a>
+  <a class="card" href="serve-a-model.html#option-b-write-the-definition-yourself"><span class="ctitle">By hand</span><p>One Python file with a <code>build_pipeline()</code> function. No LLM, no extra install, full control.</p><span class="go">Option B →</span></a>
+</div>
+
+<h2 id="prefer-docker">Prefer Docker?</h2>
+<p data-claim="ops.devsh"><code>dev.sh</code> copies <code>.env.example</code> to <code>.env</code> if you have no <code>.env</code>, builds the image and starts the whole stack with <code>docker compose up -d</code>.</p>
+<pre><code>bash dev.sh                    # Postgres, Redis, API and worker
+bash dev.sh --observability    # plus Prometheus and Grafana</code></pre>
+<div class="callout warn"><b>!</b><div>
+<p data-claim="ops.override">This is a <strong>development</strong> setup: Compose loads <code>docker-compose.override.yml</code> automatically, which turns on <code>--reload</code> and mounts your source. For production, see <a href="production.html">Deploy it for real</a>.</p>
+<p data-claim="ops.env.example">Also, <code>.env.example</code> points <code>DATABASE_URL</code> and <code>REDIS_URL</code> at the Docker host names <code>postgres</code> and <code>redis</code>. If you then run <code>uvicorn</code> directly on your machine, comment those two lines out first or startup fails.</p>
+<p data-claim="env.dotenv">A <code>.env</code> file in the working directory is loaded automatically.</p>
+</div></div>

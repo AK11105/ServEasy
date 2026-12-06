@@ -1,27 +1,26 @@
-# Contributing to Inference Engine
+# Contributing to ServEasy
 
 Thanks for taking the time to contribute.
 
 ## Getting Started
 
 ```bash
-git clone https://github.com/AK11105/Inference-Engine
-cd inference-engine
-uv sync
-cp .env.example .env
+git clone https://github.com/AK11105/ServEasy.git
+cd ServEasy
+uv sync --extra dev --extra cli --extra torch --extra onnx --extra safetensors --extra frameworks
 ```
 
 ## Workflow
 
 1. Fork the repo and create a branch from `main`
 2. Make your changes
-3. Run the test suite: `pytest`
-4. Ensure coverage stays ≥ 70%: `pytest --cov=app`
+3. Run the test suite: `uv run pytest`
+4. Ensure coverage stays ≥ 70% (reported by the same command)
 5. Open a pull request against `main`
 
 ## What to Work On
 
-Check the [issue tracker](https://github.com/AK11105/Inference-Engine/issues) for open issues. Issues labeled `good first issue` are a good starting point.
+Check the [issue tracker](https://github.com/AK11105/ServEasy/issues) for open issues. Issues labeled `good first issue` are a good starting point.
 
 ## Architecture Rules
 
@@ -32,11 +31,11 @@ These invariants must be preserved:
 - No storage SDK imports outside `app/infra/`
 - Every new inference path must create a `Job` record
 
-See [Architecture](docs/concepts/architecture.md) for full details.
+See [How it works](https://ak11105.github.io/ServEasy/how-it-works.html) for full details.
 
 ## Adding a Model
 
-See [Adding Custom Models](docs/guides/adding-custom-models.md).
+See [Serve a model](https://ak11105.github.io/ServEasy/serve-a-model.html).
 
 ## Adding an Execution Backend
 
@@ -47,12 +46,14 @@ See [Adding Custom Models](docs/guides/adding-custom-models.md).
 
 ## Documentation
 
-Docs live in `docs/`. Preview locally:
+The docs site lives in `website/` (Astro and GSAP; page content in `website/content/pages/`, animated diagrams in `website/src/scenes/`). It needs Node 20+. Build and check it with:
 
 ```bash
-pip install mkdocs-material mkdocs-git-revision-date-localized-plugin mkdocs-glightbox mkdocs-redirects
-mkdocs serve
+uv sync --extra cli --extra frameworks
+uv run python website/build.py
 ```
+
+The build runs `website/verify.py`, which checks each documented behaviour against the code, and fails if one no longer holds. It writes a report to `website/PROOF.md`. For a live preview run `npm install && npm run dev` inside `website/`, then open the address it prints under `/ServEasy/`.
 
 ## Commit Style
 

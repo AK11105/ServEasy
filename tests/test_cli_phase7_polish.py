@@ -160,7 +160,7 @@ def test_missing_groq_key_error_message(monkeypatch):
 
 def test_dry_run_flag_registered():
     from app.cli.__main__ import main
-    with patch.object(sys, "argv", ["inference-engine", "deploy", "--help"]):
+    with patch.object(sys, "argv", ["serveasy", "deploy", "--help"]):
         with pytest.raises(SystemExit) as exc:
             main()
     assert exc.value.code == 0

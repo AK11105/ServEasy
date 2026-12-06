@@ -1,5 +1,5 @@
 [project]
-name = "inference-engine"
+name = "serveasy"
 version = "0.1.0"
 description = "Production-grade, task-agnostic ML inference backend"
 readme = "README.md"
@@ -25,13 +25,6 @@ dev = [
     "pytest-cov>=5.0",
     "scikit-learn>=1.4.0",
     "category-encoders>=2.9.0",
-]
-docs = [
-    "mkdocs>=1.6.1",
-    "mkdocs-material>=9.7.6",
-    "mkdocs-git-revision-date-localized-plugin>=1.4.7",
-    "mkdocs-glightbox==0.5.2",
-    "mkdocs-redirects==1.2.3",
 ]
 postgres = [
     "psycopg2-binary>=2.9",
@@ -59,7 +52,8 @@ frameworks = [
 ]
 
 [project.scripts]
-inference-engine = "app.cli.__main__:main"
+serveasy = "app.cli.__main__:main"
+se = "app.cli.__main__:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

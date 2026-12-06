@@ -216,7 +216,7 @@ class TestAutoDiscovery:
 
     def test_reload_discovers_model_deployed_after_startup(self):
         """A model written to models_dir after the registry was constructed
-        (e.g. `inference-engine deploy` while the server is already running)
+        (e.g. `serveasy deploy` while the server is already running)
         must become available via reload(), not just a restart."""
         from app.domain.registry.registry import ModelRegistry, ModelNotFoundError
 

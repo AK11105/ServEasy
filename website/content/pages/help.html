@@ -1,0 +1,153 @@
+---
+title: Help and known issues
+nav: Help
+desc: Find your error message or status code, and read the complete list of known bugs and limits.
+---
+<div class="eyebrow">Help</div>
+<h1>Something is broken</h1>
+<p class="lede">Type what you see, an error message, a status code or a symptom, and the list narrows down.</p>
+
+<div class="filterbar"><input id="help-filter" type="search" placeholder="e.g. 500, version, redis, worker, 403…" aria-label="Filter problems"><span id="help-count" class="chip plain"></span></div>
+
+<h2 id="common-problems">Common problems</h2>
+<div class="faq">
+<details data-q="401 unauthorized missing key x-api-key"><summary><code>401</code> on every request</summary>
+<p data-claim="api.auth.401">The key is missing or unknown. Send <code>X-API-Key</code>. On a fresh install the dev keys are <code>dev-key</code> and <code>admin-key</code>, but <span data-claim="auth.devkeys">only when <code>API_KEYS</code> is unset</span>; if you set it, only your keys work.</p></details>
+
+<details data-q="500 forbidden 403 scope permission read_models predict"><summary><code>500</code> instead of <code>403</code> on <code>/predict</code> or <code>/models</code></summary>
+<p data-claim="api.scope.500">Your key lacks the scope (<code>predict</code> for prediction routes, <code>read_models</code> for <code>/models</code>). The server should answer <code>403</code> but answers <code>500</code>. Fix the key in <code>API_KEYS</code>. <span data-claim="api.scope.admin">On <code>/admin/*</code> and <code>/debug/*</code> you do get a real <code>403</code>.</span></p></details>
+
+<details data-q="400 model not found version unknown"><summary><code>400</code> “Model … not found”</summary>
+<p data-claim="api.version.400">The model or version is not registered. Check <code>GET /models</code>. If it is your own model, check <code>MODEL_NAME</code> and <code>MODEL_VERSION</code> in the definition, look in the server log for a “Failed to load definition” warning, and restart.</p>
+<p data-claim="infra.registry.models">A definition that fails to import is skipped, not fatal, so the server starts happily without it.</p></details>
+
+<details data-q="500 version omitted routing no rule configuration"><summary><code>500</code> when I leave out <code>version</code></summary>
+<p data-claim="api.noroute.500">The model has no routing rule. Add one in <code>app/config/routing.py</code> and restart, or send a <code>version</code>.</p>
+<p data-claim="api.async.noversion.500">On async endpoints it always fails: they never apply routing. Always send a version there.</p></details>
+
+<details data-q="422 unprocessable validation schema items batch 256"><summary><code>422</code></summary>
+<p data-claim="api.schema.422 api.batch.bounds">The body does not match the schema: a missing field, a malformed job ID, or a batch with 0 or more than 256 items.</p></details>
+
+<details data-q="429 too many requests rate limit"><summary><code>429</code></summary>
+<p data-claim="rate.predict rate.models">You exceeded 10 requests per second on <code>/predict</code> or 2 per second on <code>/models</code> (per tenant). Batch and async routes are not limited. <span data-claim="rate.mode">Without Redis, the count is per server process.</span></p></details>
+
+<details data-q="413 payload too large body size"><summary><code>413</code></summary>
+<p data-claim="api.payload.413">POST bodies are capped at 1,000,000 bytes. Send images or large arrays another way, for example by reference (a path or URL your model loads).</p></details>
+
+<details data-q="500 validator validation error rejected input"><summary><code>500</code> and <code>ValidationError</code> in the log</summary>
+<p data-claim="api.validator.500">Your validator rejected the input. This should be a <code>400</code> but surfaces as <code>500</code>. Check the request against your validator.</p></details>
+
+<details data-q="500 timed out timeout sla slow event loop blocked slow requests"><summary>Requests are slow, or everything stalls while one model runs</summary>
+<p data-claim="exec.sync.blocks">Synchronous predictions block the event loop, so one slow call delays the rest in the same process. Move slow models to <a href="async.html">async jobs</a>, or run several server processes.</p>
+<p data-claim="exec.sla">There is no timeout unless you set one in <code>app/config/sla.py</code>.</p>
+<p data-claim="exec.timeout">When a timeout fires it returns <code>500</code> and the thread keeps running to the end.</p></details>
+
+<details data-q="500 executor device onnx triton custom executor attribute"><summary><code>500</code> on every request after I added an executor</summary>
+<p data-claim="exec.custom.500 exec.nodevice">The service reads <code>executor.device</code>, and your executor has none. Add <code>executor.device = "name"</code>. <code>OnnxExecutor</code> and <code>TritonExecutor</code> need the same one-liner.</p></details>
+
+<details data-q="edit changed definition reload not updating old code stale"><summary>I edited <code>definition.py</code> and reload did not change anything</summary>
+<p data-claim="reload.noedit">Reload rebuilds the pipeline from the code that is already imported, so edits are ignored. Restart the server. Reload is for models added after startup.</p>
+<p data-claim="worker.noreload">The async worker never reloads; restart it too.</p></details>
+
+<details data-q="startup refuses to start postgres redis unreachable runtime error"><summary>The server will not start after I set <code>DATABASE_URL</code> or <code>REDIS_URL</code></summary>
+<p data-claim="infra.pg.required infra.redis.required">The service is unreachable. The server does not fall back to SQLite or in-process mode when a URL is set. Start the service, or unset the variable.</p>
+<p data-claim="ops.env.example">A very common cause: you copied <code>.env.example</code>, whose URLs use the Docker host names <code>postgres</code> and <code>redis</code>. Running on your own machine, comment those lines out.</p></details>
+
+<details data-q="api_keys must be set in production startup fails production"><summary>“API_KEYS must be set in production”</summary>
+<p data-claim="auth.prodguard">You set <code>ENV=production</code> without <code>API_KEYS</code>. That is the guard working. Set keys with the <a href="config.html#api-keys-and-scopes">key builder</a>.</p></details>
+
+<details data-q="ready 503 loading not ready readiness"><summary><code>/ready</code> returns <code>503</code></summary>
+<p data-claim="api.ready.503">Models are still loading. If it never clears, check the log for a model that is failing to build; models that fail are skipped by the check, so a persistent <code>503</code> usually points to a slow load rather than a broken one.</p></details>
+
+<details data-q="async job failed worker not running pending forever stuck"><summary>An async job stays <code>pending</code> forever</summary>
+<p data-claim="job.store">With <code>REDIS_URL</code> set, jobs wait in Redis for an arq worker. Start one: <code>arq app.infra.queue.worker.WorkerSettings</code>.</p>
+<p data-claim="job.reaper.startup">Jobs stuck in <code>running</code> longer than 10 minutes are marked <code>failed</code> at server startup (and by the worker's cron).</p></details>
+
+<details data-q="metrics empty async not counted queue depth grows"><summary>Metrics do not include my async jobs, or the queue depth only goes up</summary>
+<p data-claim="obs.metrics.syncOnly">Request, error and latency metrics cover synchronous requests only.</p>
+<p data-claim="obs.queue.leak">With Redis, <code>job_queue_depth</code> is raised by the API and lowered by the worker, so the scraped value only grows.</p></details>
+
+<details data-q="tracing opentelemetry import error startup fails otel"><summary>The server fails to start after I installed OpenTelemetry</summary>
+<p data-claim="obs.tracing.packages">Install all three packages together: <code>opentelemetry-sdk</code>, <code>opentelemetry-exporter-otlp-proto-grpc</code> and <code>opentelemetry-instrumentation-fastapi</code>. Installing only part of them can break startup.</p></details>
+
+<details data-q="cli deploy groq api key missing llm"><summary><code>deploy</code> asks for a Groq key, or fails to generate code</summary>
+<p data-claim="cli.llm">Code generation uses Groq: set <code>GROQ_API_KEY</code>. Without an LLM, write the <a href="serve-a-model.html#option-b-write-the-definition-yourself">definition by hand</a>.</p></details>
+
+<details data-q="cli deploy non-interactive missing flags ci"><summary><code>deploy</code> exits with “Missing: --name, --version …”</summary>
+<p data-claim="cli.nontty.requires">Without a terminal it cannot ask. Pass <code>--name --version --device --routing --sample-input</code>. <code>--yes</code> does not fill them in.</p></details>
+
+<details data-q="cli fix _GeneratedModel"><summary><code>fix</code> does not work on my definition</summary>
+<p data-claim="cli.fix.class">It only repairs definitions generated by <code>deploy</code>, which contain a class named <code>_GeneratedModel</code>.</p></details>
+</div>
+
+<h2 id="known-issues">Known issues</h2>
+<p>Every line below is a defect in the current code. Development is paused, so none of these is being worked on.</p>
+
+<h3 id="security">Security</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Issue</th><th>Impact</th><th>What to do</th></tr></thead>
+<tbody>
+<tr data-claim="cli.gate.bypass"><td>The CLI pickle gate misses pickles with an unrecognised extension and protocol 0 to 3</td><td>Inspecting an untrusted file can run its code, even without <code>--allow-load</code></td><td>Never run the CLI on files you do not trust</td></tr>
+<tr data-claim="cli.validate.inproc"><td><code>deploy</code> validation runs your artifact and the generated code in the CLI process</td><td>Same, whatever you answered at the prompt</td><td>Same</td></tr>
+<tr data-claim="api.jobs"><td>Jobs are readable by any valid key, including other tenants'</td><td>A key holder who learns a job ID can read it</td><td>Treat job IDs as secrets</td></tr>
+<tr data-claim="rate.batch.none"><td>Only <code>/predict</code> and <code>/models</code> are rate limited</td><td>Batch and async routes have no limit</td><td>Limit at your reverse proxy</td></tr>
+<tr data-claim="api.public"><td><code>/metrics</code>, <code>/docs</code> and <code>/playground</code> need no key</td><td>Information disclosure if exposed</td><td>Restrict at your proxy</td></tr>
+</tbody></table></div>
+
+<h3 id="api">API</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Issue</th><th>Actual behaviour</th></tr></thead>
+<tbody>
+<tr data-claim="api.scope.500"><td>Missing <code>predict</code> or <code>read_models</code> scope</td><td><code>500</code>, should be <code>403</code></td></tr>
+<tr data-claim="api.jobs.unknown.500"><td>Unknown ID on <code>/jobs/{id}</code></td><td><code>500</code>, should be <code>404</code></td></tr>
+<tr data-claim="api.validator.500"><td>Validator rejects the input</td><td><code>500</code>, should be <code>400</code></td></tr>
+<tr data-claim="api.noroute.500"><td>No <code>version</code> and no routing rule</td><td><code>500</code>, should be <code>400</code></td></tr>
+<tr data-claim="api.async.noversion.500"><td>No <code>version</code> on async endpoints</td><td><code>500</code>; routing is not applied there</td></tr>
+</tbody></table></div>
+
+<h3 id="execution-and-models">Execution and models</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Issue</th><th>Actual behaviour</th></tr></thead>
+<tbody>
+<tr data-claim="exec.sync.blocks"><td>Synchronous predictions block the event loop</td><td>A slow call delays other requests in the same process</td></tr>
+<tr data-claim="exec.nodevice exec.custom.500"><td><code>OnnxExecutor</code>, <code>TritonExecutor</code> and device-less custom executors</td><td>Synchronous requests routed to them fail with <code>500</code></td></tr>
+<tr data-claim="exec.triton.local"><td><code>TritonExecutor</code> ignores its URL</td><td>Runs locally; sends nothing to Triton</td></tr>
+<tr data-claim="reload.noedit"><td>Reload keeps the already imported code</td><td>Edits need a restart</td></tr>
+<tr data-claim="worker.noreload"><td>The worker has no reload</td><td>Restart it after deploying</td></tr>
+<tr data-claim="route.canary.offbyone"><td><code>canary_percent: N</code></td><td>The canary gets <code>N - 1</code> percent</td></tr>
+<tr data-claim="exec.gpu.label"><td>The <code>gpu</code> executor</td><td>A smaller thread pool; no device placement</td></tr>
+<tr data-claim="env.modelsdir"><td><code>MODELS_DIR</code> in the Dockerfile</td><td>Never read by the code</td></tr>
+<tr data-claim="route.ab.shortfall"><td>A/B weights not summing to 100</td><td>Some requests fail</td></tr>
+</tbody></table></div>
+
+<h3 id="cli">CLI</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Issue</th><th>Actual behaviour</th></tr></thead>
+<tbody>
+<tr data-claim="cli.device.notsaved"><td><code>--device</code></td><td>Previewed, never saved</td></tr>
+<tr data-claim="cli.canary.entry"><td><code>--routing canary</code></td><td>Primary and canary are both the new version</td></tr>
+<tr data-claim="cli.nextversion"><td>Auto-versioning past <code>v10</code></td><td>Proposes <code>v10</code> again and would overwrite it</td></tr>
+<tr data-claim="cli.dryrun.helptext"><td><code>--dry-run</code> help text</td><td>Claims it runs validation; it stops after the preview</td></tr>
+<tr data-claim="cli.fix.class"><td><code>fix</code> on a hand-written definition</td><td>Needs the class name <code>_GeneratedModel</code></td></tr>
+</tbody></table></div>
+
+<h3 id="observability">Observability</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Issue</th><th>Actual behaviour</th></tr></thead>
+<tbody>
+<tr data-claim="obs.metrics.syncOnly"><td>Async jobs</td><td>Not in request, error or latency metrics</td></tr>
+<tr data-claim="obs.queue.leak"><td><code>job_queue_depth</code> with Redis</td><td>Only grows</td></tr>
+<tr data-claim="obs.tracing"><td>Tracing</td><td>Synchronous single predictions only</td></tr>
+</tbody></table></div>
+
+<h2 id="contributing-and-tests">Contributing and tests</h2>
+<pre><code>uv sync --extra dev --extra cli --extra torch --extra onnx --extra safetensors --extra frameworks
+uv run pytest
+python website/build.py        # rebuild these docs; fails if any statement is wrong</code></pre>
+<ul>
+<li data-claim="ops.tests">Tests live in <code>tests/</code> and are configured in <code>pyproject.toml</code>.</li>
+<li data-claim="ops.coverage">CI requires 70 percent coverage.</li>
+<li data-claim="ops.ci">CI runs the tests, a <code>pip-audit</code> dependency audit, a Docker build with a Trivy scan, and CodeQL.</li>
+</ul>
+
+<div class="callout ok"><b>✓</b><div><p>Found something that is not listed? Open an issue on <a href="https://github.com/AK11105/ServEasy/issues">GitHub</a>. </p></div></div>

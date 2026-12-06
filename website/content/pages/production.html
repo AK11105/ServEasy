@@ -1,0 +1,74 @@
+---
+title: Production
+nav: Production
+desc: Run ServEasy with Docker Compose, Postgres and Redis. Required settings, what to change from the development defaults, and a launch checklist.
+---
+<div class="eyebrow">Guide</div>
+<h1>Deploy it for real</h1>
+<p class="lede">The repository ships a Docker Compose stack. This page covers what to change before it faces anyone but you.</p>
+
+<div class="callout warn"><b>!</b><div><p>The project is paused and has <a href="help.html#known-issues">known bugs</a>, some security-relevant. Read them before you expose it.</p></div></div>
+
+<h2 id="what-runs">What runs</h2>
+{{scene:topology}}
+
+<h2 id="the-launch-steps">The launch steps</h2>
+<ol class="steps">
+<li><h3>Set the environment</h3>
+<p>Copy <code>.env.example</code> to <code>.env</code> and change every value. At minimum:</p>
+<pre><code>ENV=production
+API_KEYS=&lt;long-random-key&gt;:tenant_a:predict,read_models;&lt;another&gt;:ops:admin
+POSTGRES_PASSWORD=&lt;strong password&gt;
+REDIS_PASSWORD=&lt;strong password&gt;
+GRAFANA_PASSWORD=&lt;strong password&gt;</code></pre>
+<p data-claim="auth.prodguard">With <code>ENV=production</code> and no <code>API_KEYS</code>, the server refuses to start. That guard exists so you cannot ship the demo keys by accident.</p>
+<p data-claim="ops.env.example">Sample passwords and the dev API keys in <code>.env.example</code> are public. Do not reuse them.</p>
+<p>Build the keys with the <a href="config.html#api-keys-and-scopes">key builder</a>.</p></li>
+<li><h3>Start the stack without the dev override</h3>
+<pre><code>docker compose -f docker-compose.yml up -d --build</code></pre>
+<p data-claim="ops.override">A plain <code>docker compose up</code> (and <code>dev.sh</code>) also loads <code>docker-compose.override.yml</code>, which enables <code>--reload</code> and mounts your source. Naming the base file explicitly skips it.</p>
+<p data-claim="ops.compose.services">Services: <code>postgres</code>, <code>redis</code>, <code>api</code> and <code>worker</code>. Add <code>--profile observability</code> for Prometheus and Grafana.</p></li>
+<li><h3>Mount your models</h3>
+<p data-claim="env.modelsdir">Models are not baked into the image, and <code>MODELS_DIR</code> is ignored.</p>
+<p data-claim="ops.models.mount">The Compose file already mounts <code>./models</code> into <code>/app/models</code> for both the <code>api</code> and the <code>worker</code>. Put your model folders there.</p>
+<p data-claim="worker.noreload reload.noedit">After adding a model, call the admin reload for the API and restart the worker. Editing an already-loaded definition needs a restart of both.</p></li>
+<li><h3>Put TLS in front</h3>
+<p>The stack has no reverse proxy. Terminate TLS with your own (nginx, Caddy, a cloud load balancer) and forward to port 8000.</p></li>
+<li><h3>Check it</h3>
+<pre><code>curl https://your-host/ready
+# {"status":"ready"}</code></pre>
+<p data-claim="api.ready.503"><code>/ready</code> returns <code>503</code> until models are loaded. A model that failed to load is skipped by that check, so look for the warning in the log as well.</p></li>
+</ol>
+
+<h2 id="ports">Ports</h2>
+<div class="tablewrap" data-claim="ops.compose.ports"><table>
+<thead><tr><th>Service</th><th>Host port</th><th>Do you want it public?</th></tr></thead>
+<tbody>
+<tr><td>api</td><td>8000</td><td>Behind your TLS proxy only</td></tr>
+<tr><td>postgres</td><td>15432</td><td><strong>No.</strong> Remove the mapping or firewall it</td></tr>
+<tr><td>redis</td><td>6379</td><td><strong>No.</strong> Remove the mapping or firewall it</td></tr>
+</tbody></table></div>
+
+<h2 id="what-to-hide">What to keep private</h2>
+<p data-claim="api.public"><code>/metrics</code>, <code>/docs</code>, <code>/openapi.json</code> and <code>/playground</code> need no API key. Restrict them at your proxy. <span data-claim="api.scope.admin"><code>/admin/*</code> and <code>/debug/*</code> do require the <code>admin</code> scope</span>, but there is no reason for them to be reachable from the internet either.</p>
+<p data-claim="rate.batch.none">Only <code>/predict</code> and <code>/models</code> are rate limited. Add limits for batch and async routes at the proxy.</p>
+
+<h2 id="things-that-behave-differently-at-scale">Things that behave differently at scale</h2>
+<ul>
+<li data-claim="exec.sync.blocks">A synchronous prediction occupies the server's event loop while it runs. One slow model slows every request in that process. Move slow models to <a href="async.html">async jobs</a>.</li>
+<li data-claim="rate.mode">With several API processes, set <code>REDIS_URL</code>: otherwise each process counts rate limits on its own.</li>
+<li data-claim="obs.queue.leak">With Redis, the <code>job_queue_depth</code> gauge only goes up. Do not alert on it.</li>
+<li data-claim="infra.pg.required">If <code>DATABASE_URL</code> is set but Postgres is down, the server will not start. There is no fallback to SQLite.</li>
+</ul>
+
+<h2 id="launch-checklist">Launch checklist</h2>
+<ul class="check">
+<li>☐ <code>ENV=production</code> and strong <code>API_KEYS</code>, one per client, with the fewest scopes needed</li>
+<li>☐ Every sample password from <code>.env.example</code> replaced</li>
+<li>☐ Started with <code>-f docker-compose.yml</code>, not the dev override</li>
+<li>☐ TLS proxy in front; <code>/metrics</code>, <code>/docs</code>, <code>/playground</code>, <code>/admin/*</code>, <code>/debug/*</code> restricted</li>
+<li>☐ Postgres and Redis ports not exposed publicly</li>
+<li>☐ Models mounted; reload or restart done for the API and the worker</li>
+<li>☐ <code>/ready</code> returns <code>ready</code> and a real prediction succeeds</li>
+<li>☐ Prometheus scraping and an alert on error rate (see <a href="observe.html">Observe</a>)</li>
+</ul>

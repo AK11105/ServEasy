@@ -1,0 +1,66 @@
+---
+title: Async jobs
+nav: Async jobs
+desc: Submit a prediction as a background job and poll for the result. How the queue, worker and job statuses work.
+---
+<div class="eyebrow">Guide</div>
+<h1>Run predictions in the background</h1>
+<p class="lede">For a slow model, submit the work and come back for the answer. You get a job ID immediately and check on it when you like.</p>
+
+<h2 id="submit-then-poll">Submit, then poll</h2>
+{{scene:timeline}}
+<ol class="steps">
+<li><h3>Submit</h3>
+<pre><code>curl -X POST http://localhost:8000/predict/async \
+  -H "X-API-Key: dev-key" -H "Content-Type: application/json" \
+  -d '{"model": "echo", "version": "v1", "data": "hello"}'
+# {"job_id":"3f1c…"}</code></pre>
+<p data-claim="api.async.submit">The response is <code>200</code> (not 202) with only a <code>job_id</code>.</p>
+<div class="callout warn"><b>!</b><div><p data-claim="api.async.noversion.500"><strong>Always send <code>version</code>.</strong> Async endpoints do not apply routing, and leaving it out returns <code>500</code>.</p></div></div></li>
+<li><h3>Poll</h3>
+<pre><code>curl http://localhost:8000/predict/async/3f1c… -H "X-API-Key: dev-key"</code></pre>
+<pre><code>{
+  "job_id": "3f1c…", "status": "succeeded",
+  "model": "echo", "version": "v1",
+  "created_at": "2026-01-01T12:00:00+00:00",
+  "result": "hello", "error_message": null
+}</code></pre>
+<p data-claim="api.async.status">Those seven fields are exactly what the endpoint returns. There is no <code>finished_at</code>.</p></li>
+</ol>
+<p data-claim="api.async.batch">For many inputs at once, use <code>POST /predict/async/batch</code> with <code>items</code>; the job's <code>result</code> is the list of results in order.</p>
+
+<h2 id="how-a-job-moves">How a job moves</h2>
+{{scene:async}}
+
+<h2 id="job-statuses">Job statuses</h2>
+{{scene:jobstates}}
+<div class="tablewrap" data-claim="job.statuses"><table>
+<thead><tr><th>Status</th><th>Meaning</th><th>Final?</th></tr></thead>
+<tbody>
+<tr><td><code>created</code></td><td>Record written</td><td>No</td></tr>
+<tr><td><code>pending</code></td><td>Queued</td><td>No</td></tr>
+<tr><td><code>running</code></td><td>Executing</td><td>No</td></tr>
+<tr><td><code>succeeded</code></td><td><code>result</code> is set</td><td>Yes</td></tr>
+<tr><td><code>failed</code></td><td><code>error_message</code> is set</td><td>Yes</td></tr>
+<tr><td><code>cancelled</code></td><td>Never set: <span data-claim="job.cancelled.unused">nothing in the code moves a job here</span></td><td>n/a</td></tr>
+</tbody></table></div>
+
+<h2 id="with-and-without-redis">With and without Redis</h2>
+<div class="tablewrap"><table>
+<thead><tr><th></th><th>No <code>REDIS_URL</code></th><th><code>REDIS_URL</code> set</th></tr></thead>
+<tbody>
+<tr data-claim="job.store"><td>Who runs the job</td><td>An in-process task in the API server</td><td>An arq worker, started separately</td></tr>
+<tr data-claim="job.worker"><td>Concurrency</td><td>The API's thread pool</td><td>Up to 10 jobs per worker, 300 s timeout</td></tr>
+<tr data-claim="rate.mode"><td>Rate limit counters</td><td>Per process</td><td>Shared through Redis</td></tr>
+<tr data-claim="infra.redis.required"><td>If Redis is down</td><td>n/a</td><td>The server refuses to start</td></tr>
+</tbody></table></div>
+<p data-claim="worker.cmd">Start a worker with:</p>
+<pre><code>arq app.infra.queue.worker.WorkerSettings</code></pre>
+<p data-claim="worker.noreload">The worker loads models when it starts and never reloads. Restart it after deploying a model.</p>
+
+<h2 id="stuck-jobs">Stuck jobs</h2>
+<p data-claim="job.reaper.startup job.worker">A job still <code>running</code> after 10 minutes is marked <code>failed</code> when the API server starts, and by a cron job in the worker every 10 minutes.</p>
+
+<h2 id="who-can-read-a-job">Who can read a job</h2>
+<p data-claim="api.jobs"><code>GET /jobs/{id}</code> returns <code>job_id, status, model, version, created_at</code> to <strong>any valid API key, even one from another tenant</strong>. Job IDs are unguessable UUIDs, so treat them as secrets. <code>GET /predict/async/{id}</code> needs the <code>predict</code> scope and also adds <code>result</code> and <code>error_message</code>.</p>
+<p data-claim="api.jobs.unknown.500">An unknown ID on <code>/jobs/{id}</code> returns <code>500</code>, not 404. On <code>/predict/async/{id}</code> it is a proper <code>404</code>.</p>

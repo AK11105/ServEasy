@@ -39,7 +39,7 @@ body:
       placeholder: |
         - OS:
         - Python version:
-        - Inference Engine version/commit:
+        - ServEasy version/commit:
         - Execution backend (cpu/onnx/triton):
     validations:
       required: true

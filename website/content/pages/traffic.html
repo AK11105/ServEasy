@@ -1,0 +1,59 @@
+---
+title: Route traffic
+nav: Route traffic
+desc: Send requests to different model versions with static, canary and A/B routing. Includes a simulator that uses the server's real logic.
+---
+<div class="eyebrow">Guide</div>
+<h1>Route traffic between versions</h1>
+<p class="lede">When a request does not say which version it wants, a routing rule decides. That is how you roll out <code>v2</code> to a slice of traffic before everyone gets it.</p>
+
+<h2 id="the-rules-in-one-minute">The rules in one minute</h2>
+<ul>
+<li data-claim="route.explicit">A request that names a <code>version</code> always gets that version. Routing is skipped.</li>
+<li data-claim="api.async.noversion.500">Routing only applies to <code>/predict</code> and <code>/predict/batch</code>. The async endpoints require a version; leaving it out returns <code>500</code>.</li>
+<li data-claim="api.noroute.500">A model with no rule and no version in the request returns <code>500</code>.</li>
+<li data-claim="route.readonce">Rules live in <code>app/config/routing.py</code> and are read once at startup. Restart after editing.</li>
+</ul>
+
+<h2 id="try-it">Try it</h2>
+<p>This simulator makes the same decision the server does, 200 times. The canary test and the A/B hash are the real ones.</p>
+<div class="widget" id="routing-sim">
+  <h4>Routing simulator</h4>
+  <div class="field"><label>Strategy</label><div class="seg" role="group" aria-label="Strategy"><button type="button" data-strat="static" aria-pressed="false">static</button><button type="button" data-strat="canary" aria-pressed="true">canary</button><button type="button" data-strat="ab" aria-pressed="false">A/B</button></div></div>
+  <div class="field only" data-only="static"><label for="sim-ver">Version</label><select id="sim-ver"><option>v1</option><option>v2</option></select></div>
+  <div class="field only" data-only="canary"><label for="sim-pct">canary_percent</label><input id="sim-pct" type="range" min="0" max="100" value="10"><b id="sim-pct-v">10</b></div>
+  <div class="field only hidden" data-only="ab"><label for="sim-wa">v1 / v2 weights</label><input id="sim-wa" type="range" min="0" max="100" value="70"><b id="sim-wa-v">70 / 30</b></div>
+  <div class="out"></div>
+  <div class="field"><button type="button" class="btn" id="sim-send">Send 200 requests</button></div>
+  <div class="bins"><div class="bin a"><h5><span>v1</span><span class="n">0</span></h5><div class="dots"></div></div><div class="bin b"><h5><span>v2</span><span class="n">0</span></h5><div class="dots"></div></div></div>
+  <p class="result">Press the button.</p>
+</div>
+
+<h2 id="the-three-strategies">The three strategies</h2>
+{{scene:strategies}}
+<h3 id="static">static</h3>
+<pre><code>"sentiment": {"strategy": "static", "version": "v1"}</code></pre>
+<p>Everyone gets one version. Use it to pin a default, then change the line to promote a new version.</p>
+
+<h3 id="canary">canary</h3>
+<pre><code>"echo": {"strategy": "canary", "primary": "v1", "canary": "v2", "canary_percent": 10}</code></pre>
+<p>Each request is decided at random. <span data-claim="route.canary.offbyone">Because the comparison is <code>randint(1, 100) &lt; canary_percent</code>, the canary receives <strong>one point less than you set</strong>: 10 gives about 9 percent, and even 100 still sends the occasional request to the primary.</span> Set the number one higher if you need the exact share.</p>
+
+<h3 id="a-b">A/B</h3>
+<pre><code>"classifier": {"strategy": "ab", "variants": {"v1": 50, "v2": 50}}</code></pre>
+<p data-claim="route.ab.sticky">The version comes from a SHA-256 hash of the request ID, so the same <code>X-Request-ID</code> always lands on the same version. Send a stable ID per user or session to keep them on one side.</p>
+<p data-claim="route.ab.generated">If you do not send <code>X-Request-ID</code>, the server makes one up, so the split is random per request.</p>
+<div class="callout warn"><b>!</b><div><p data-claim="route.ab.shortfall">Weights are not validated. If they add up to less than 100, the requests whose hash falls in the gap fail.</p></div></div>
+
+<h2 id="what-ships-in-the-box">What ships in the box</h2>
+<div class="tablewrap" data-claim="route.defaults"><table>
+<thead><tr><th>Model</th><th>Rule</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td><code>echo</code></td><td>canary, <code>v1</code> → <code>v2</code>, 50</td><td>The built-in demo model</td></tr>
+<tr><td><code>classifier</code></td><td>A/B, 50 / 50</td><td>Example only: no such model ships</td></tr>
+<tr><td><code>stable_model</code></td><td>static <code>v3</code></td><td>Example only</td></tr>
+<tr><td><code>sentiment</code></td><td>static <code>v1</code></td><td>Matches the CLI examples</td></tr>
+</tbody></table></div>
+
+<h2 id="pick-an-executor-per-version">Pick an executor per version</h2>
+<p>Routing chooses the version; the <a href="config.html#execution-and-timeouts">execution policy</a> chooses the thread pool it runs on. <span data-claim="exec.policy">By default <code>echo:v1</code> uses the <code>gpu</code> pool and <code>echo:v2</code> the <code>cpu</code> pool.</span></p>

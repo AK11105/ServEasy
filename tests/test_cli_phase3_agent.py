@@ -193,7 +193,7 @@ def test_generate_returns_generated_code(monkeypatch):
 
 def test_generate_uses_env_model(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
-    monkeypatch.setenv("INFERENCE_ENGINE_LLM_MODEL", "mixtral-8x7b-32768")
+    monkeypatch.setenv("SERVEASY_LLM_MODEL", "mixtral-8x7b-32768")
     meta = _make_meta()
 
     with patch("app.cli.core.agent.Groq") as MockGroq:
@@ -209,7 +209,7 @@ def test_generate_uses_env_model(monkeypatch):
 
 def test_generate_uses_explicit_model_arg(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
-    monkeypatch.delenv("INFERENCE_ENGINE_LLM_MODEL", raising=False)
+    monkeypatch.delenv("SERVEASY_LLM_MODEL", raising=False)
     meta = _make_meta()
 
     with patch("app.cli.core.agent.Groq") as MockGroq:

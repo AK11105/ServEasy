@@ -370,7 +370,7 @@ def interpret(
     user_prompt = _build_interpretation_prompt(meta, spec, sample_input=sample_input)
 
     # Call LLM
-    chosen_model = os.environ.get("INFERENCE_ENGINE_LLM_MODEL", _DEFAULT_MODEL)
+    chosen_model = os.environ.get("SERVEASY_LLM_MODEL", _DEFAULT_MODEL)
 
     try:
         client = Groq(api_key=api_key)

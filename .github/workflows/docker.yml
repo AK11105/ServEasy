@@ -25,13 +25,13 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Build image
-        run: docker build -t inference-engine:ci .
+        run: docker build -t serveasy:ci .
 
       - name: Start container
         run: |
           docker run -d --name ie -p 8000:8000 \
             -e API_KEYS="ci-key:tenant_ci:predict,read_models" \
-            inference-engine:ci
+            serveasy:ci
 
       - name: Wait for healthcheck
         run: |
@@ -72,12 +72,12 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Build image
-        run: docker build -t inference-engine:ci .
+        run: docker build -t serveasy:ci .
 
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: inference-engine:ci
+          image-ref: serveasy:ci
           format: table
           exit-code: "1"
           severity: HIGH,CRITICAL

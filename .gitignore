@@ -21,3 +21,8 @@ models/
 
 # MkDocs generated site
 site/
+
+# Docs site build output
+website/claims.json
+website/node_modules/
+website/.astro/

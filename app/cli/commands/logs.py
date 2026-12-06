@@ -1,4 +1,4 @@
-"""inference-engine logs — query the persistent structured event log."""
+"""serveasy logs — query the persistent structured event log."""
 from __future__ import annotations
 
 import json

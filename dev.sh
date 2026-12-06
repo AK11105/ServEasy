@@ -25,7 +25,7 @@ if [[ ! -f .env ]]; then
 fi
 
 # ── Build app image ──────────────────────────────────────────────────────────
-echo "==> Building inference-engine image..."
+echo "==> Building serveasy image..."
 $COMPOSE build api
 
 # ── Start everything ─────────────────────────────────────────────────────────

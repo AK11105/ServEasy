@@ -16,7 +16,7 @@ except ImportError:
 _DEFAULT_MODEL = "llama-3.3-70b-versatile"
 
 _SYSTEM_PROMPT = """\
-You are generating two Python method bodies for an ML inference engine.
+You are generating two Python method bodies for ServEasy, an ML inference server.
 You only write load() and predict().
 
 Rules:
@@ -203,7 +203,7 @@ def fix(
         raise SystemExit("Error: groq package not installed.\nInstall with: pip install groq")
 
     client = Groq(api_key=os.environ["GROQ_API_KEY"])
-    chosen_model = model or os.environ.get("INFERENCE_ENGINE_LLM_MODEL", _DEFAULT_MODEL)
+    chosen_model = model or os.environ.get("SERVEASY_LLM_MODEL", _DEFAULT_MODEL)
 
     user_prompt = (
         f"The following code failed with this error:\n\n"
@@ -260,7 +260,7 @@ def generate(
         )
 
     client = Groq(api_key=os.environ["GROQ_API_KEY"])
-    chosen_model = model or os.environ.get("INFERENCE_ENGINE_LLM_MODEL", _DEFAULT_MODEL)
+    chosen_model = model or os.environ.get("SERVEASY_LLM_MODEL", _DEFAULT_MODEL)
 
     print(f"\n[Generating load() and predict() via Groq ({chosen_model})...]")
 

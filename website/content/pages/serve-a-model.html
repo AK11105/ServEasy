@@ -1,0 +1,96 @@
+---
+title: Serve a model
+nav: Serve a model
+desc: Two ways to put your own trained model behind the API: let the CLI generate the code, or write the definition file yourself.
+---
+<div class="eyebrow">Guide</div>
+<h1>Serve your own model</h1>
+<p class="lede">A served model is one folder with one file. The server finds <code>models/&lt;name&gt;/&lt;version&gt;/definition.py</code> at startup and exposes it as <code>name</code> and <code>version</code> in the API.</p>
+
+<div class="callout"><b>i</b><div><p><strong>Which option?</strong> Use <a href="#option-a-let-the-cli-write-the-code">A</a> if you have a trained file and a Groq key and want speed. Use <a href="#option-b-write-the-definition-yourself">B</a> if you want to read every line that runs, or the model is not a plain file.</p></div></div>
+
+<h2 id="option-a-let-the-cli-write-the-code">Option A: let the CLI write the code</h2>
+<ol class="steps">
+<li><h3>Install the CLI extras</h3>
+<pre><code>uv sync --extra cli --extra frameworks
+export GROQ_API_KEY=&lt;your key&gt;</code></pre>
+<p data-claim="ops.extras">The optional extras are <code>cli</code>, <code>torch</code>, <code>onnx</code>, <code>safetensors</code>, <code>frameworks</code> and <code>dev</code>. Add the one for your artifact: <code>frameworks</code> covers scikit-learn, XGBoost, LightGBM and joblib files.</p></li>
+<li><h3>Deploy</h3>
+<pre><code>uv run serveasy deploy ./sentiment.pkl</code></pre>
+<p>It asks for a name, version, device, routing and a sample input, then shows a preview. Pass all of them as flags and add <code>--yes</code> to run it unattended:</p>
+<pre><code>uv run serveasy deploy ./sentiment.pkl \
+  --name sentiment --version v1 --device cpu --routing static \
+  --sample-input "this movie was great" --yes</code></pre></li>
+<li><h3>Load it into the server</h3>
+<p data-claim="reload.discover">Restart the server, or, if it is running, ask it to rescan: <code>POST /admin/models/sentiment/v1/reload</code> with the <code>admin-key</code>. A model added after startup is found this way.</p>
+<pre><code>curl -X POST http://localhost:8000/admin/models/sentiment/v1/reload -H "X-API-Key: admin-key"</code></pre></li>
+</ol>
+<div class="callout bad"><b>!</b><div>
+<h4>The CLI runs your file and the code it generates.</h4>
+<p data-claim="cli.validate.inproc cli.gate.bypass">Validation imports the generated code and calls <code>build_pipeline()</code> in the CLI process, and the pickle safety gate has a known hole. Only deploy files you trust. <a href="cli.html#will-my-file-be-loaded">See exactly what gets loaded and when.</a></p>
+<p data-claim="cli.llm">The artifact's metadata and your sample input are sent to Groq.</p>
+</div></div>
+<p>Things the CLI does not do for you, all documented under <a href="help.html#known-issues">known issues</a>: <span data-claim="cli.device.notsaved">it does not save <code>--device</code></span>, <span data-claim="cli.canary.entry">it writes a canary rule whose primary and canary are the same version</span>, and <span data-claim="cli.nextversion">its automatic version number repeats <code>v10</code> once <code>v10</code> exists</span>.</p>
+<p>Full flow and every flag: <a href="cli.html">CLI reference</a>.</p>
+
+<h2 id="option-b-write-the-definition-yourself">Option B: write the definition yourself</h2>
+<p data-claim="def.discovery">This is the complete, working shape. Dropped into <code>models/</code>, it serves <code>{"data": 21}</code> as <code>{"result": 42}</code>.</p>
+<ol class="steps">
+<li><h3>Create the file</h3>
+<p>Path: <code>models/doubler/v1/definition.py</code></p>
+<pre><code>from app.domain.models.base import BaseModel
+from app.domain.pipelines.base import InferencePipeline
+from app.domain.processing.pre import IdentityPreprocessor
+from app.domain.processing.post import IdentityPostprocessor
+
+MODEL_NAME = "doubler"
+MODEL_VERSION = "v1"
+
+
+class Doubler(BaseModel):
+    def load(self) -> None:
+        # load weights here: joblib.load(...), torch.load(...), etc.
+        self.factor = 2
+
+    def predict(self, x):
+        return x * self.factor
+
+
+def build_pipeline() -&gt; InferencePipeline:
+    model = Doubler()
+    model.load()                      # you call load(); the server does not
+    return InferencePipeline(IdentityPreprocessor(), model, IdentityPostprocessor())</code></pre>
+<p>Three names are required: <code>MODEL_NAME</code>, <code>MODEL_VERSION</code> and <code>build_pipeline()</code>. The pipeline is built once and reused for every request.</p></li>
+<li><h3>Restart and call it</h3>
+<pre><code>curl -X POST http://localhost:8000/predict \
+  -H "X-API-Key: dev-key" -H "Content-Type: application/json" \
+  -d '{"model": "doubler", "version": "v1", "data": 21}'
+# {"result":42}</code></pre></li>
+</ol>
+
+<h3 id="the-optional-parts">The optional parts</h3>
+<p>Swap the identity stages for your own when the raw JSON is not what the model wants. See <a href="how-it-works.html#the-inference-pipeline">the pipeline</a> for what each stage sees.</p>
+<pre><code>from app.domain.processing.pre import BasePreprocessor
+from app.domain.validation.base import BaseValidator, ValidationError
+
+class ToFloats(BasePreprocessor):          # define in your definition.py
+    def transform(self, raw_input):
+        return [float(v) for v in raw_input["features"]]
+
+class TenFeatures(BaseValidator):
+    def validate(self, model_input) -&gt; None:
+        if len(model_input) != 10:
+            raise ValidationError("expected 10 features")
+
+# ...then: InferencePipeline(ToFloats(), model, IdentityPostprocessor(), validator=TenFeatures())</code></pre>
+<div class="callout warn"><b>!</b><div><p data-claim="api.validator.500">A <code>ValidationError</code> currently reaches the client as <code>500</code>, not <code>400</code>.</p></div></div>
+
+<h2 id="what-the-server-does-with-the-folder">What the server does with the folder</h2>
+{{scene:tree}}
+<ul>
+<li data-claim="infra.registry.models">It scans <code>./models</code>, relative to the directory you start the server from, once at startup. A definition that fails to import is skipped with a warning in the log; the other models still load.</li>
+<li data-claim="api.models"><code>GET /models</code> lists what was found.</li>
+<li data-claim="reload.noedit">If you edit a definition that is already loaded, <code>reload</code> will <strong>not</strong> pick up the edit; restart the server. Reload is for models added after startup.</li>
+<li data-claim="worker.noreload">The async worker has no reload at all. Restart it too.</li>
+<li data-claim="env.modelsdir">The Docker image sets <code>MODELS_DIR</code>, but the code never reads it. Models are found because the working directory is <code>/app</code>.</li>
+</ul>

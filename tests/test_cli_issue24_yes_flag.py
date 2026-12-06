@@ -395,7 +395,7 @@ class TestMainWiresYesFlag:
         monkeypatch.setattr("app.cli.commands.deploy.run_deploy", fake_run_deploy)
         monkeypatch.setattr(
             sys, "argv",
-            ["inference-engine", "deploy", str(FIXTURE),
+            ["serveasy", "deploy", str(FIXTURE),
              "--name", "x", "--version", "v1",
              "--device", "cpu", "--routing", "static",
              "--sample-input", "test", "--yes"],
@@ -417,7 +417,7 @@ class TestMainWiresYesFlag:
         monkeypatch.setattr("app.cli.commands.fix.run_fix", fake_run_fix)
         monkeypatch.setattr(
             sys, "argv",
-            ["inference-engine", "fix", "models/sentiment/v1/",
+            ["serveasy", "fix", "models/sentiment/v1/",
              "--sample-input", "test", "--yes"],
         )
 
@@ -437,7 +437,7 @@ class TestMainWiresYesFlag:
         monkeypatch.setattr("app.cli.commands.deploy.run_deploy", fake_run_deploy)
         monkeypatch.setattr(
             sys, "argv",
-            ["inference-engine", "deploy", str(FIXTURE),
+            ["serveasy", "deploy", str(FIXTURE),
              "--name", "x", "--version", "v1",
              "--device", "cpu", "--routing", "static",
              "--sample-input", "test"],

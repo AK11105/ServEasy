@@ -1,19 +1,21 @@
-# Inference Engine
+# ServEasy
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.128-green.svg)](https://fastapi.tiangolo.com)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.136+-green.svg)](https://fastapi.tiangolo.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Production-grade, task-agnostic ML inference backend. Serve any trained model — PyTorch, sklearn, ONNX, or anything else — over HTTP without changing the engine's core.
+Task-agnostic ML inference backend. Serve a trained model (PyTorch, sklearn, ONNX or other Python code) over HTTP without changing the engine's core.
+
+Formerly **ServEasy**. The command is `serveasy`, with `se` as a short alias. Documentation: https://ak11105.github.io/ServEasy/
 
 ---
 
-> **Development paused.** This project has been frozen as of July 2026 due to a strategic reprioritization. The codebase is architecturally complete through v1.0 and is being preserved in its current state for future resumption. For additional context, see `docs/internal/planning/project-freeze.md`.
+> **Development paused.** This project has been frozen as of July 2026 due to a strategic reprioritization. The codebase is architecturally complete through v1.0 and is being preserved in its current state for future resumption. For context see `docs/internal/planning/project-freeze.md`, and read [Known Issues](https://ak11105.github.io/ServEasy/help.html#known-issues) before using it.
 
 
-## Why Inference Engine?
+## Why ServEasy?
 
-Deploying a trained model to production means writing the same glue code every time: HTTP routing, job tracking, auth, rate limiting, async queues, observability. Inference Engine handles all of that so you only write the model logic.
+Deploying a trained model means writing the same glue code every time: HTTP routing, job tracking, auth, rate limiting, async queues, observability. ServEasy handles that so you only write the model logic.
 
 Plug in a trained artifact. The engine handles the rest.
 
@@ -23,30 +25,35 @@ Plug in a trained artifact. The engine handles the rest.
 
 - **HTTP inference serving** — sync, batch, and async endpoints out of the box
 - **Inference Playground** — built-in web UI at `/playground` for testing predictions in-browser
-- **LLM-assisted deployment CLI** — deploy a `.pkl`, `.onnx`, or PyTorch model in one command
-- **Model versioning + routing** — static, canary, and A/B routing strategies
-- **Async job queue** — arq + Redis with graceful in-process fallback
-- **Multiple execution backends** — CPU thread pool, ONNX Runtime, Triton Inference Server
-- **Authentication + scopes** — API key auth with per-tenant rate limiting
-- **Observability** — Prometheus metrics, structured JSON logs, OpenTelemetry tracing
-- **Zero-dependency quickstart** — runs with SQLite + in-process async, no Docker required
+- **LLM-assisted deployment CLI** — deploy a `.pkl`, `.onnx` or PyTorch artifact with generated serving code
+- **Model versioning + routing** — static, canary and A/B strategies
+- **Async job queue** — arq + Redis, or in-process when Redis is not configured
+- **Execution policy** — per-model thread pools and timeouts
+- **Authentication + scopes** — API keys, with per-tenant rate limits on `/predict` and `/models`
+- **Observability** — Prometheus metrics, structured JSON logs, optional OpenTelemetry tracing
+- **No-dependency quickstart** — SQLite and in-process jobs, no Docker required
 
 ---
 
 ## Architecture
 
-![System architecture layer diagram](docs/assets/architecture-light.png)
+```
+HTTP adapter → services → domain
+                  │
+                  ├── execution (thread pools, chosen by ExecutionPolicy)
+                  └── infra (SQLite / Postgres job store, arq queue)
+```
 
 ---
 
 ## Quickstart
 
 ```bash
-git clone <repo>
-cd inference-engine
+git clone https://github.com/AK11105/ServEasy.git
+cd ServEasy
 uv sync          # or: pip install -e .
 
-uvicorn app.adapters.http.app:app --reload
+uv run uvicorn app.adapters.http.app:app --reload
 
 curl -X POST http://localhost:8000/predict \
   -H "X-API-Key: dev-key" \
@@ -62,18 +69,18 @@ No Docker required. SQLite and an in-process thread pool handle everything local
 ## Deploy a Model in One Command
 
 ```bash
-uv sync --extra cli
+uv sync --extra cli --extra frameworks
 export GROQ_API_KEY=<your-key>
 
-inference-engine deploy ./sentiment.pkl
+uv run serveasy deploy ./sentiment.pkl
 ```
 
-The CLI inspects the artifact, generates `load()` and `predict()` via LLM, validates the pipeline, and writes the definition file — no boilerplate required.
+The CLI inspects the artifact, generates `load()` and `predict()` with an LLM, validates the pipeline and writes the definition file. It loads and runs the artifact, so only use files you trust.
 
 Non-interactive (CI):
 
 ```bash
-inference-engine deploy ./sentiment.pkl \
+serveasy deploy ./sentiment.pkl \
   --name sentiment --version v1 \
   --device cpu --routing static \
   --sample-input "this movie was great" \
@@ -82,14 +89,14 @@ inference-engine deploy ./sentiment.pkl \
 
 ---
 
-## Full Stack (Postgres + Redis)
+## Full Stack for Development (Postgres + Redis)
 
 ```bash
 cp .env.example .env
 bash dev.sh
 ```
 
-Starts Docker services, runs the DB migration, launches the arq worker, and starts uvicorn — all in one command.
+Builds the image and starts Postgres, Redis, the API server and the arq worker with Docker Compose. Change the sample keys and passwords in `.env` before exposing it. See [Production](https://ak11105.github.io/ServEasy/production.html).
 
 ---
 
@@ -97,27 +104,17 @@ Starts Docker services, runs the DB migration, launches the arq worker, and star
 
 | | |
 |---|---|
-| [Quickstart](docs/quickstart/installation.md) | Install, run, first request |
-| [Guides](docs/guides/deploying-a-model.md) | Task-based workflows |
-| [Playground](docs/guides/playground.md) | Built-in testing UI |
-| [CLI](docs/cli/overview.md) | Deploy and fix commands |
-| [API Reference](docs/api/overview.md) | Endpoint schemas |
-| [Concepts](docs/concepts/architecture.md) | Architecture and design |
-| [Configuration](docs/configuration/environment-variables.md) | Environment variables |
-| [Integrations](docs/integrations/docker.md) | Redis, Postgres, Triton, ONNX |
-| [Observability](docs/observability/metrics.md) | Metrics, logs, tracing |
-| [Development](docs/development/local-development.md) | Contributing and testing |
+| [Get started](https://ak11105.github.io/ServEasy/start.html) | Install, run, first request |
+| [Serve a model](https://ak11105.github.io/ServEasy/serve-a-model.html) | With the CLI or by hand |
+| [API](https://ak11105.github.io/ServEasy/api.html) | Every endpoint and status code |
+| [CLI](https://ak11105.github.io/ServEasy/cli.html) | deploy, fix, logs |
+| [How it works](https://ak11105.github.io/ServEasy/how-it-works.html) | Architecture, with diagrams |
+| [Configuration](https://ak11105.github.io/ServEasy/config.html) | Environment variables, keys, executors |
+| [Production](https://ak11105.github.io/ServEasy/production.html) | Docker stack and launch checklist |
+| [Help and known issues](https://ak11105.github.io/ServEasy/help.html) | Error lookup and the full bug list |
 
 ---
 
-## How It Compares
+## License
 
-| | Inference Engine | BentoML | Ray Serve | SageMaker |
-|---|---|---|---|---|
-| Self-hosted | ✓ | ✓ | ✓ | ✗ |
-| LLM-assisted deploy | ✓ | ✗ | ✗ | ✗ |
-| Zero-dependency quickstart | ✓ | ✗ | ✗ | ✗ |
-| Built-in auth + rate limiting | ✓ | ✗ | ✗ | ✓ |
-| Async job queue | ✓ | partial | ✓ | ✓ |
-
----
+[MIT](LICENSE)

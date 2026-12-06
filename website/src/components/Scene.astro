@@ -1,0 +1,43 @@
+---
+import { SCENES } from '../scenes/index';
+import { renderSvg } from '../lib/render';
+import { withBase } from '../lib/pages';
+const { name } = Astro.props;
+const sc = SCENES[name];
+if (!sc) throw new Error(`Unknown scene "${name}"`);
+const svg = renderSvg(sc);
+const data = {
+  id: sc.id, mode: sc.mode, loop: !!sc.loop, scroll: sc.scroll ?? 110, bare: !!sc.bare,
+  nodes: sc.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, w: n.w ?? 170, h: n.h ?? 64 })),
+  tokens: sc.tokens.map((t) => ({ id: t.id, label: t.label, kind: t.kind ?? 'info' })),
+  steps: sc.steps.map((s) => ({ at: s.at ?? [], title: withBase(s.title), text: withBase(s.text), acts: s.acts ?? [], hold: s.hold })),
+};
+const json = JSON.stringify(data).replace(/</g, '\u003c');
+const ic = (d) => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+---
+<figure class:list={['scene', { bare: sc.bare }]} data-scene={sc.id} data-mode={sc.mode} aria-label={sc.label}>
+  <div class="stage" set:html={svg} />
+  {!sc.bare && (
+    <>
+      <div class="cap" aria-live="polite">
+        <div class="cap-top"><span class="cap-n"></span><span class="cap-dots"></span></div>
+        <h4 class="cap-title"></h4>
+        <div class="cap-text"></div>
+      </div>
+      <div class="ctl">
+        <button type="button" class="cb" data-act="prev" aria-label="Previous step" set:html={ic('M15 5l-7 7 7 7')} />
+        <button type="button" class="cb play" data-act="play" aria-label="Play"><span class="i-play" set:html={ic('M7 4l13 8-13 8z')} /><span class="i-pause" set:html={ic('M8 5v14 M16 5v14')} /><span class="lbl">Play</span></button>
+        <button type="button" class="cb" data-act="next" aria-label="Next step" set:html={ic('M9 5l7 7-7 7')} />
+        <span class="hint">{sc.mode === 'pin' ? 'Scroll to move through it, or press play' : 'Press play, or pick a step'}</span>
+      </div>
+      <ol class="fallback">
+        {sc.steps.map((s) => (<li><strong set:html={withBase(s.title)} /> <span set:html={withBase(s.text)} /></li>))}
+      </ol>
+    </>
+  )}
+  {sc.note && <div class="figcaption" set:html={sc.note} />}
+  <script type="application/json" class="scene-data" set:html={json} />
+</figure>
+<script>
+  import '../lib/scene-client';
+</script>
