@@ -6,11 +6,11 @@
 
 Task-agnostic ML inference backend. Serve a trained model (PyTorch, sklearn, ONNX or other Python code) over HTTP without changing the engine's core.
 
-Formerly **ServEasy**. The command is `serveasy`, with `se` as a short alias. Documentation: https://ak11105.github.io/ServEasy/
+The command is `serveasy`, with `se` as a short alias. Documentation: https://ak11105.github.io/ServEasy/
 
 ---
 
-> **Development paused.** This project has been frozen as of July 2026 due to a strategic reprioritization. The codebase is architecturally complete through v1.0 and is being preserved in its current state for future resumption. For context see `docs/internal/planning/project-freeze.md`, and read [Known Issues](https://ak11105.github.io/ServEasy/help.html#known-issues) before using it.
+> Read [Known Issues](https://ak11105.github.io/ServEasy/help.html#known-issues) before using it.
 
 
 ## Why ServEasy?
