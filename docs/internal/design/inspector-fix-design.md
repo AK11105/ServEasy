@@ -57,7 +57,7 @@ The result is a brittle first step that poisons the entire deploy pipeline and s
 ## High-Level Architecture
 
 ```text
-User runs: inference-engine deploy ./model.pkl
+User runs: serveasy deploy ./model.pkl
 
 ┌─────────────────────────────────────────────────────┐
 │  Stage 1: Rule-based extraction (subprocess sandbox) │
@@ -141,8 +141,8 @@ Deploy
 The canonical deployment target is a deployment package, not artifact inspection:
 
 ```bash
-inference-engine init model.pkl   # generates deploy.yaml + package from artifact
-inference-engine deploy my-model/ # reads deploy.yaml, never re-inspects artifact
+serveasy init model.pkl   # generates deploy.yaml + package from artifact
+serveasy deploy my-model/ # reads deploy.yaml, never re-inspects artifact
 ```
 
 Package structure:
@@ -158,7 +158,7 @@ my-model/
 
 `init` creates `deploy.yaml` from the inspection result. `deploy` reads `deploy.yaml` and does not re-inspect the artifact unless `--refresh-inspection` is explicitly passed. This is the primary performance and reliability win from the v2 design — repeated `deploy` calls are cheap and deterministic.
 
-Artifact inspection (`inference-engine init`) is the onboarding accelerator. Production deployment depends on the `DeploymentSpec` in `deploy.yaml`, not on re-loading the artifact.
+Artifact inspection (`serveasy init`) is the onboarding accelerator. Production deployment depends on the `DeploymentSpec` in `deploy.yaml`, not on re-loading the artifact.
 
 ---
 
@@ -645,7 +645,7 @@ Cache key: `artifact_hash` (SHA-256 of artifact bytes)
 }
 ```
 
-Cache stored at `~/.inference-engine/cache/<hash>-inspect.json`.
+Cache stored at `~/.serveasy/cache/<hash>-inspect.json`.
 
 ---
 
@@ -759,8 +759,8 @@ Without metadata and `sample_input` in the fix prompt, the LLM is fixing blind.
 Optional hint that short-circuits framework detection without skipping structural extraction.
 
 ```bash
-inference-engine deploy ./model.pt --framework pytorch
-inference-engine deploy ./model.pkl --framework xgboost
+serveasy deploy ./model.pt --framework pytorch
+serveasy deploy ./model.pkl --framework xgboost
 ```
 
 Effect:

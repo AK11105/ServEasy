@@ -1,7 +1,7 @@
 # Project Freeze
 
 > **Status:** Development Paused (Intentional)
-> **Project:** ServEasy (formerly Inference Engine)
+> **Project:** ServEasy
 
 ---
 

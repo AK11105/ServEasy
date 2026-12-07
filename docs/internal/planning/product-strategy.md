@@ -55,7 +55,7 @@ For this user, we're not selling deployment infrastructure. We're selling **the 
 
 ## The Playground as Core Value Prop
 
-After `inference-engine deploy model.pkl`:
+After `serveasy deploy model.pkl`:
 
 ```text
 ✓ Endpoint: http://localhost:8000/predict
@@ -87,9 +87,9 @@ Forge (StratML)
 ↓
 Core (StratML)
 ↓
-Deploy (Inference Engine)
+Deploy (ServEasy)
 ↓
-Playground (Inference Engine)
+Playground (ServEasy)
 ```
 
 After experimentation, `best_model.pkl` becomes a live endpoint with docs, testing UI, example requests, downloadable curl, and an OpenAPI spec.

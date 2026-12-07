@@ -108,7 +108,7 @@ The deployment system consumes a DeploymentSpec.
 Canonical deployment:
 
 ```bash
-inference-engine deploy my-model/
+serveasy deploy my-model/
 ```
 
 Structure:
@@ -125,7 +125,7 @@ my-model/
 Artifact inspection is primarily used by:
 
 ```bash
-inference-engine init model.pkl
+serveasy init model.pkl
 ```
 
 which generates the deployment package.

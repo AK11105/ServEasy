@@ -7,7 +7,7 @@ The current deployment workflow ends at:
 ```text
 Artifact
 ↓
-Inference Engine
+ServEasy
 ↓
 Local API Endpoint
 ```
@@ -25,7 +25,7 @@ The long-term goal is:
 ```text
 Artifact
 ↓
-Inference Engine
+ServEasy
 ↓
 Requestable Endpoint
 ```
@@ -56,7 +56,7 @@ Every deployment mode should move the user closer to an accessible endpoint.
 
 ## 2. Platform Neutrality
 
-Inference Engine should not force users into a specific deployment platform.
+ServEasy should not force users into a specific deployment platform.
 
 Instead:
 
@@ -165,7 +165,7 @@ Generate deployment artifacts for a target platform.
 Example:
 
 ```bash
-inference-engine export model/ --target sagemaker
+serveasy export model/ --target sagemaker
 ```
 
 Output:
@@ -187,7 +187,7 @@ Generate package and deployment instructions.
 Example:
 
 ```bash
-inference-engine deploy model/ --target replicate
+serveasy deploy model/ --target replicate
 ```
 
 Output:
@@ -214,7 +214,7 @@ For platforms exposing APIs.
 Example:
 
 ```bash
-inference-engine deploy model/ --target modal
+serveasy deploy model/ --target modal
 ```
 
 System:
@@ -437,7 +437,7 @@ endpoint()
 Example:
 
 ```bash
-inference-engine expose sentiment:v1 --provider ngrok
+serveasy expose sentiment:v1 --provider ngrok
 ```
 
 Output:
@@ -464,7 +464,7 @@ Ngrok is treated as a provider, not a special-case feature.
 Example:
 
 ```bash
-inference-engine expose sentiment:v1 --provider cloudflared
+serveasy expose sentiment:v1 --provider cloudflared
 ```
 
 Output:
@@ -487,7 +487,7 @@ Advantages:
 Future deployment command:
 
 ```bash
-inference-engine deploy model/
+serveasy deploy model/
 ```
 
 supports:
