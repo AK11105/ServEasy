@@ -2,7 +2,7 @@
 ModelLoader interface — abstracts artifact retrieval from any storage backend.
 
 A loader is responsible for fetching raw artifact bytes or a local path
-so that a model's load() method can consume them.  The inference engine
+so that a model's load() method can consume them.  ServEasy
 core never imports storage SDKs directly.
 """
 from abc import ABC, abstractmethod

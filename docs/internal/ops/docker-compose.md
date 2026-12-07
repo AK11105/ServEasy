@@ -29,7 +29,7 @@ Example — what `api` actually looks like after merge when running `docker comp
 # Effective config (base + override merged)
 api:
   build: .
-  image: inference-engine:latest
+  image: serveasy:latest
   command:                        # ← from override, replaces base CMD
     - uvicorn
     - app.adapters.http.app:app
@@ -95,7 +95,7 @@ This is enforced via `depends_on` with `condition: service_healthy`. Each servic
 
 | Service | Healthcheck | What it checks |
 |---|---|---|
-| `postgres` | `pg_isready -U inference -d inference_engine` | Postgres accepting connections |
+| `postgres` | `pg_isready -U serveasy -d serveasy` | Postgres accepting connections |
 | `redis` | `redis-cli ping` | Redis responding |
 | `api` | `GET /health` via Python urllib (see note below) | FastAPI app started and model registry warm |
 | `worker` | none (see open issue) | — |
@@ -118,7 +118,7 @@ The hardcoded `DATABASE_URL` and `REDIS_URL` in the base compose file intentiona
 
 If you run the API on the host (not in Docker), use the host-mapped ports from `.env`:
 ```bash
-DATABASE_URL=postgresql://inference:inference@127.0.0.1:15432/inference_engine
+DATABASE_URL=postgresql://serveasy:serveasy@127.0.0.1:15432/serveasy
 REDIS_URL=redis://127.0.0.1:6379/0
 ```
 

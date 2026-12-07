@@ -124,14 +124,14 @@ The same `tmp_dir` is reused across all validation attempts. Stale module state 
 **`--framework`** (on `deploy`): optional hint that sets `raw_facts["framework_hint"]` as trusted input to the LLM interpretation stage. Does not skip structural extraction. If provided and confidence is otherwise sufficient, skips the clarifying question flow.
 
 ```bash
-inference-engine deploy ./model.pt --framework pytorch
-inference-engine deploy ./model.pkl --framework xgboost
+serveasy deploy ./model.pt --framework pytorch
+serveasy deploy ./model.pkl --framework xgboost
 ```
 
 **`--yes`** (on `deploy` and `fix`): explicit non-interactive flag. Skips all confirmation prompts and clarifying questions. Replaces the implicit `_is_interactive()` inference for CI use. All future commands must support `--yes` from the start — do not add new commands that rely solely on `_is_interactive()`.
 
 ```bash
-inference-engine deploy ./model.pkl --name sentiment --version v1 \
+serveasy deploy ./model.pkl --name sentiment --version v1 \
   --device cpu --routing static --sample-input "great movie" --yes
 ```
 
@@ -188,7 +188,7 @@ Turn a deployed model into a portable artifact that can be shipped to any target
 New command:
 
 ```bash
-inference-engine package models/sentiment/v1/
+serveasy package models/sentiment/v1/
 ```
 
 Generates in the model directory:
@@ -219,7 +219,7 @@ models/sentiment/v1/
 | onnx | `onnxruntime`, `numpy` |
 | sentence_transformers | `sentence-transformers`, `torch` |
 
-Plus `fastapi`, `uvicorn`, `inference-engine` itself always included.
+Plus `fastapi`, `uvicorn`, `serveasy` itself always included.
 
 `deployment.json` includes `sample_input` from `DeployAnswers` so downstream commands (`benchmark`, `snippets`, metadata API) can use it without requiring the user to re-specify it.
 
@@ -230,10 +230,10 @@ Implementation: `app/cli/commands/package.py` + `app/cli/core/packager.py` + `ap
 New command:
 
 ```bash
-inference-engine export models/sentiment/v1/ --target sagemaker
+serveasy export models/sentiment/v1/ --target sagemaker
 ```
 
-Reads `deployment.json` for metadata. Fails with a clear message if `deployment.json` is absent (run `inference-engine package` first).
+Reads `deployment.json` for metadata. Fails with a clear message if `deployment.json` is absent (run `serveasy package` first).
 
 Supported targets:
 
@@ -336,9 +336,9 @@ This collapses the original 10.1 rule-based suggestion logic into the Phase 8 in
 New command:
 
 ```bash
-inference-engine snippets sentiment:v1
-inference-engine snippets sentiment:v1 --output snippets/
-inference-engine snippets sentiment:v1 --host https://api.mycompany.com
+serveasy snippets sentiment:v1
+serveasy snippets sentiment:v1 --output snippets/
+serveasy snippets sentiment:v1 --host https://api.mycompany.com
 ```
 
 Reads `deployment.json` for `sample_input`, `framework`, `name`, `version`. Fails with a clear message if `deployment.json` is absent.
@@ -380,7 +380,7 @@ Implementation: `app/cli/commands/snippets.py` (~60 lines, three string template
 
 ### 10.3 — Explain mode (Proposal Feature 7)
 
-Add `--explain` flag to `inference-engine deploy`. After generation, before the preview, print a structured explanation block assembled from data already collected during the deploy flow — no extra LLM calls.
+Add `--explain` flag to `serveasy deploy`. After generation, before the preview, print a structured explanation block assembled from data already collected during the deploy flow — no extra LLM calls.
 
 After Phase 8, the explanation block is significantly richer:
 
@@ -423,7 +423,7 @@ Required scope: `admin`
 Behaviour:
 1. Calls `registry.clear_cache()` — evicts all loaded pipelines from the LRU cache
 2. Re-runs `registry.warm_up()` — reloads all registered definitions from disk
-3. Re-reads `app/config/routing.py` — picks up any routing changes written by `inference-engine deploy`
+3. Re-reads `app/config/routing.py` — picks up any routing changes written by `serveasy deploy`
 4. Returns `{"reloaded_models": ["sentiment:v1", ...], "routing_updated": true, "duration_ms": 142}`
 
 `ModelRegistry.clear_cache()` evicts all entries from `self._cache` and resets the LRU order. `warm_up()` is already idempotent.
@@ -437,7 +437,7 @@ New route: `app/adapters/http/routes/admin.py` (extends the existing file which 
 Add `--dry-run` to the `fix` subcommand. Prints the unified diff and exits without writing. Makes `fix` safe to run in CI for inspection purposes.
 
 ```bash
-inference-engine fix models/sentiment/v1/ --sample-input "great movie" --dry-run
+serveasy fix models/sentiment/v1/ --sample-input "great movie" --dry-run
 ```
 
 The diff display already exists in `run_fix()` — this is purely a flag that skips the write step and the confirmation prompt.
@@ -467,7 +467,7 @@ Make the platform operationally observable and self-documenting.
 New command:
 
 ```bash
-inference-engine benchmark sentiment:v1 \
+serveasy benchmark sentiment:v1 \
   --host http://localhost:8000 \
   --n 200 \
   --concurrency 10 \
@@ -528,7 +528,7 @@ Returns:
 ```
 
 Data sources, in priority order:
-1. `deployment.json` in the model directory (written by `inference-engine package`) — provides `framework`, `load_format`, `device`, `input_hint`, `output_hint`, `sample_input`, `artifact_size_mb`
+1. `deployment.json` in the model directory (written by `serveasy package`) — provides `framework`, `load_format`, `device`, `input_hint`, `output_hint`, `sample_input`, `artifact_size_mb`
 2. `ExecutionPolicy` config — provides `executor`
 3. `RoutingService` config — provides `routing_strategy`
 4. Registry cache state — provides `loaded`
@@ -548,7 +548,7 @@ Cache key is a SHA-256 hash of:
 
 This is more precise than the original plan's `SHA256(artifact) + framework + template_version`. Two deploys of the same artifact with different answers to clarifying questions (e.g. "state_dict" vs "full model") produce different cache keys and different cached code.
 
-Cache stored at `~/.inference-engine/cache/<hash>.json`. Schema:
+Cache stored at `~/.serveasy/cache/<hash>.json`. Schema:
 ```json
 {
   "key": "<sha256>",
@@ -625,9 +625,9 @@ Phase 9 exporters (`sagemaker`, `bentoml`, `ray`, `docker`) become **Level 1** (
 
 | Level | Behaviour | Example |
 |---|---|---|
-| 1 — Export | Generate deployment artifacts only, no deployment | `inference-engine export model/ --target sagemaker` |
-| 2 — Guided | Generate package + human-readable next steps | `inference-engine deploy model/ --target replicate` (no API) |
-| 3 — Automated | Authenticate, upload, deploy, return URL | `inference-engine deploy model/ --target modal` |
+| 1 — Export | Generate deployment artifacts only, no deployment | `serveasy export model/ --target sagemaker` |
+| 2 — Guided | Generate package + human-readable next steps | `serveasy deploy model/ --target replicate` (no API) |
+| 3 — Automated | Authenticate, upload, deploy, return URL | `serveasy deploy model/ --target modal` |
 
 Initial Level 3 targets: **Modal**, **Local**, **Docker**.
 Initial Level 2 targets: **Replicate** (API stability concerns; human instructions preferred).
@@ -636,7 +636,7 @@ Future Level 3: SageMaker, Vertex AI, HuggingFace Endpoints, RunPod, Kubernetes.
 **Command:**
 
 ```bash
-inference-engine deploy model/ --target modal
+serveasy deploy model/ --target modal
 # Deployment successful.
 # Endpoint: https://...
 ```
@@ -730,14 +730,14 @@ app/cli/core/exposure/
 **Command:**
 
 ```bash
-inference-engine expose sentiment:v1 --provider ngrok
+serveasy expose sentiment:v1 --provider ngrok
 # Public URL: https://abc.ngrok.app
 
-inference-engine expose sentiment:v1 --provider cloudflared
+serveasy expose sentiment:v1 --provider cloudflared
 # Public URL: https://abc.trycloudflare.com
 ```
 
-**Exposure modes** (future `--mode` on `inference-engine deploy`):
+**Exposure modes** (future `--mode` on `serveasy deploy`):
 
 | Mode | URL example | Notes |
 |---|---|---|
@@ -746,7 +746,7 @@ inference-engine expose sentiment:v1 --provider cloudflared
 | `public` | `https://abc.ngrok.app` | Uses configured exposure provider. |
 
 ```bash
-inference-engine deploy model/ --mode public --provider ngrok
+serveasy deploy model/ --mode public --provider ngrok
 ```
 
 ### 13.2 — Tests

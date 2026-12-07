@@ -36,7 +36,7 @@ See `docs/internal/planning/roadmap.md` for release scope decisions.
 
 ### v1.0 — Engine (artifact → endpoint) ✅ Complete
 
-*Phase 8 work. Ship condition: `inference-engine deploy model.pkl` reliably returns `http://localhost:8000/predict` for pkl/joblib/onnx/pt.*
+*Phase 8 work. Ship condition: `serveasy deploy model.pkl` reliably returns `http://localhost:8000/predict` for pkl/joblib/onnx/pt.*
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
@@ -58,7 +58,7 @@ See `docs/internal/planning/roadmap.md` for release scope decisions.
 | #83 | Logging core: structured logger, SQLite sink, and configuration | `feat/83-logging-core` | ✅ Done |
 | #84 | Runtime event instrumentation: middleware access logs & prediction lifecycle | `feat/84-runtime-event-instrumentation` | ✅ Done |
 | #85 | Deployment event instrumentation: CLI deployment lifecycle | `feat/85-deployment-event-instrumentation` | ✅ Done |
-| #86 | `inference-engine logs` CLI command: query interface for log store | `feat/86-logs-cli-command` | ✅ Done |
+| #86 | `serveasy logs` CLI command: query interface for log store | `feat/86-logs-cli-command` | ✅ Done |
 
 ### v1.0 — Inference Playground ✅ Complete
 
@@ -82,7 +82,7 @@ See `docs/internal/planning/roadmap.md` for release scope decisions.
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #105 | Rename project from Inference Engine to ServEasy | `feat/105-rename-serveasy` | 🧊 Frozen |
+| #105 | Rename project to ServEasy | `feat/105-rename-serveasy` | 🧊 Frozen |
 
 ### v1.0 — Documentation & Positioning (frozen)
 
@@ -96,8 +96,8 @@ See `docs/internal/planning/roadmap.md` for release scope decisions.
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #60 | Add inference-engine init command and deploy.yaml lifecycle | `feat/60-init-command-deploy-yaml` | 🧊 Frozen |
-| #26 | Add inference-engine package command | `feat/26-package-command` | 🧊 Frozen |
+| #60 | Add serveasy init command and deploy.yaml lifecycle | `feat/60-init-command-deploy-yaml` | 🧊 Frozen |
+| #26 | Add serveasy package command | `feat/26-package-command` | 🧊 Frozen |
 | #61 | Add inspection result cache by artifact hash | `feat/61-inspection-cache` | 🧊 Frozen |
 | #35 | Cache LLM generation results by artifact hash | `feat/35-llm-cache` | 🧊 Frozen |
 
@@ -107,7 +107,7 @@ See `docs/internal/planning/roadmap.md` for release scope decisions.
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #27 | Add inference-engine export command | `feat/27-export-command` | 🧊 Frozen |
+| #27 | Add serveasy export command | `feat/27-export-command` | 🧊 Frozen |
 | #62 | Add BaseDeploymentAdapter ABC and deployment lifecycle interface | `feat/62-deployment-adapter-base` | 🧊 Frozen |
 | #63 | Add local and Docker deployment adapters (Level 3 automated) | `feat/63-adapters-local-docker` | 🧊 Frozen |
 | #64 | Add Modal deployment adapter (Level 3 automated) | `feat/64-adapter-modal` | 🧊 Frozen |
@@ -119,11 +119,11 @@ See `docs/internal/planning/roadmap.md` for release scope decisions.
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
 | #36 | Extend LLM interpretation to suggest sample_input | `feat/36-suggest-sample-input` | 🧊 Frozen |
-| #28 | Add inference-engine snippets command | `feat/28-snippets-command` | 🧊 Frozen |
+| #28 | Add serveasy snippets command | `feat/28-snippets-command` | 🧊 Frozen |
 | #30 | Add --explain flag to deploy | `feat/30-explain-flag` | 🧊 Frozen |
 | #31 | Add POST /admin/reload endpoint | `feat/31-admin-reload` | 🧊 Frozen |
 | #32 | Add --dry-run flag to fix command | `feat/32-fix-dry-run` | 🧊 Frozen |
-| #33 | Add inference-engine benchmark command | `feat/33-benchmark-command` | 🧊 Frozen |
+| #33 | Add serveasy benchmark command | `feat/33-benchmark-command` | 🧊 Frozen |
 | #34 | Add GET /models/{name}/{version}/metadata endpoint | `feat/34-metadata-endpoint` | 🧊 Frozen |
 
 ### v3 — Exposure (frozen)
@@ -134,7 +134,7 @@ See `docs/internal/planning/roadmap.md` for release scope decisions.
 |---|-------|--------|--------|
 | #68 | Add BaseExposureProvider ABC and exposure provider interface | `feat/68-exposure-provider-base` | 🧊 Frozen |
 | #69 | Add ngrok and cloudflared exposure providers | `feat/69-providers-ngrok-cloudflared` | 🧊 Frozen |
-| #70 | Add inference-engine expose command | `feat/70-expose-command` | 🧊 Frozen |
+| #70 | Add serveasy expose command | `feat/70-expose-command` | 🧊 Frozen |
 | #71 | Add --mode flag to deploy command (local / lan / public) | `feat/71-deploy-mode-flag` | 🧊 Frozen |
 
 ### v4 — Intelligence (frozen)

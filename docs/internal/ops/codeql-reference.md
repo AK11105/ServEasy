@@ -95,7 +95,7 @@ The CLI inspector runs a subprocess to introspect the artifact:
 subprocess.run([python, "-c", inspect_script, artifact_path], ...)
 ```
 
-`artifact_path` comes from the user (`inference-engine deploy ./path`). If the path contains shell metacharacters and the subprocess call uses `shell=True`, it becomes a command injection vector.
+`artifact_path` comes from the user (`serveasy deploy ./path`). If the path contains shell metacharacters and the subprocess call uses `shell=True`, it becomes a command injection vector.
 
 **What CodeQL does:** Flags user input → `subprocess` with `shell=True`. If `shell=False` (which is the safer default), CodeQL still flags it as a lower-severity finding for review.
 

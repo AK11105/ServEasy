@@ -36,7 +36,7 @@ Architectural directions that have been intentionally deferred are documented se
 
 **Goal:** `artifact → endpoint`, reliably, for the four most common formats.
 
-**Ship condition:** someone can run `inference-engine deploy model.pkl` and get `http://localhost:8000/predict` for sklearn, XGBoost, ONNX, and PyTorch models.
+**Ship condition:** someone can run `serveasy deploy model.pkl` and get `http://localhost:8000/predict` for sklearn, XGBoost, ONNX, and PyTorch models.
 
 ### In scope
 
@@ -86,8 +86,8 @@ Introduces the deployment package as a portable, reproducible unit. Separates in
 
 ### In scope
 
-* `inference-engine init` + `deploy.yaml` lifecycle — **#60**
-* `inference-engine package` command — **#26**
+* `serveasy init` + `deploy.yaml` lifecycle — **#60**
+* `serveasy package` command — **#26**
 * Inspection result cache by artifact hash — **#61**
 * LLM generation cache by artifact hash — **#35**
 
@@ -99,7 +99,7 @@ Introduces the deployment package as a portable, reproducible unit. Separates in
 
 ### In scope
 
-* `inference-engine export --target bentoml/ray/docker/sagemaker` — **#27**
+* `serveasy export --target bentoml/ray/docker/sagemaker` — **#27**
 * Deployment adapter base + local/Docker adapters — **#62**, **#63**
 * Modal adapter (Level 3 automated) — **#64**
 * Replicate adapter (Level 2 guided) — **#65**
@@ -114,7 +114,7 @@ Reduce friction across the board. Can ship alongside v2 or after.
 ### In scope
 
 * LLM-suggested sample_input — **#36**
-* `inference-engine snippets` command — **#28**
+* `serveasy snippets` command — **#28**
 * `--explain` flag on deploy — **#30**
 * `POST /admin/reload` endpoint — **#31**
 * `fix --dry-run` — **#32**
@@ -131,7 +131,7 @@ Reduce friction across the board. Can ship alongside v2 or after.
 
 * Exposure provider base — **#68**
 * Ngrok + Cloudflare providers — **#69**
-* `inference-engine expose` command — **#70**
+* `serveasy expose` command — **#70**
 * `--mode` flag on deploy (local / lan / public) — **#71**
 
 ---

@@ -19,7 +19,7 @@ The current inspector is a single monolithic subprocess script that fails comple
 ## Architecture
 
 ```
-User runs: inference-engine deploy ./model.pkl
+User runs: serveasy deploy ./model.pkl
 
 ┌─────────────────────────────────────────────────────┐
 │  Stage 1: Rule-based extraction (subprocess sandbox) │
@@ -353,8 +353,8 @@ Non-interactive (CI) mode skips questions and proceeds with what was inferred.
 Optional hint that short-circuits framework detection. Does not skip the rest of inspection.
 
 ```bash
-inference-engine deploy ./model.pt --framework pytorch
-inference-engine deploy ./model.pkl --framework xgboost
+serveasy deploy ./model.pt --framework pytorch
+serveasy deploy ./model.pkl --framework xgboost
 ```
 
 Effect:
