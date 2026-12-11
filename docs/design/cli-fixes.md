@@ -1,6 +1,6 @@
 # CLI Known Issues & Fixes
 
-Bugs and fragilities identified in the CLI outside of the inspector. See `docs/inspector-fix.md` for inspector-specific work.
+Bugs and fragilities identified in the CLI outside of the inspector. See `docs/archive/inspector-fix.md` for inspector-specific work.
 
 ---
 
@@ -193,7 +193,7 @@ This is split-based rather than lookahead-based, handles any spacing between met
 
 **The bug:**
 
-After the inspector overhaul (`docs/inspector-fix.md`), `ArtifactMetadata` fields like `framework`, `class_name`, `input_hint`, and `output_hint` can be `None` when inspection partially failed. The scaffold template formats them directly:
+After the inspector overhaul (`docs/archive/inspector-fix.md`), `ArtifactMetadata` fields like `framework`, `class_name`, `input_hint`, and `output_hint` can be `None` when inspection partially failed. The scaffold template formats them directly:
 
 ```python
 source = _SCAFFOLD_TEMPLATE.format(
