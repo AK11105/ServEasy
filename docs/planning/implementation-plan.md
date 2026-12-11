@@ -31,7 +31,7 @@ All items from `fixes.md` have been resolved:
 
 *Previously marked complete. A detailed audit has identified that the inspector and several CLI components require significant rework before Phase 9 begins. Building Phase 9 on the current inspector will propagate bad metadata into `deployment.json`, the generation cache, and the metadata API.*
 
-*Full details: `docs/inspector-fix.md` and `docs/internal/cli-fixes.md`.*
+*Full details: `docs/archive/inspector-fix.md` and `docs/design/cli-fixes.md`.*
 
 *Estimated effort: 3–4 weeks*
 
@@ -85,7 +85,7 @@ High-confidence artifacts (clean sklearn `.pkl` with all attributes present) ski
 
 ### 8.2 — CLI bug fixes
 
-Six bugs documented in `docs/internal/cli-fixes.md`. All must be resolved in this phase.
+Six bugs documented in `docs/design/cli-fixes.md`. All must be resolved in this phase.
 
 **Priority 1 — `sample_input` never parsed (`prompts.py`, `deploy.py`, `fix.py`)**
 
@@ -580,7 +580,7 @@ Implementation: `app/cli/core/cache.py` (~60 lines). Integrated into `run_deploy
 
 ## Phase 12 — Deployment Adapters
 
-*Based on: `docs/internal/new-features.md`*
+*Based on: `docs/planning/new-features.md`*
 *Estimated effort: 5–6 weeks*
 *Prerequisite: Phase 9 (packaging + export) complete. Adapters consume the deployment package contract.*
 
@@ -699,7 +699,7 @@ Implementation: `app/cli/core/recommender.py` (~80 lines, rule-based).
 
 ## Phase 13 — Public Endpoint Exposure
 
-*Based on: `docs/internal/new-features.md`*
+*Based on: `docs/planning/new-features.md`*
 *Estimated effort: 2–3 weeks*
 *Prerequisite: Phase 12 (local/docker adapters) complete.*
 

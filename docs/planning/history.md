@@ -1,7 +1,9 @@
-# Project Freeze
+# Project History: Freeze and Resumption
 
-> **Status:** Development Paused (Intentional)
-> **Project:** ServEasy
+> **Status:** Active. Frozen 2026-07-26, resumed 2026-12.
+> **Project:** ServEasy (renamed from Inference Engine; CLI `serveasy` / `se`)
+
+The rest of this file is the freeze record, kept as written. Resumption notes are at the end.
 
 ---
 
@@ -131,3 +133,18 @@ Implementation should only begin after confirming that the original architectura
 This project freeze is considered successful if future development can resume using only the repository documentation, without requiring personal recollection of previous discussions.
 
 If any important design decision exists only in memory, the freeze should be considered incomplete until that knowledge is documented.
+
+
+---
+
+# Resumption (2026-12)
+
+What changed since the freeze, so nothing depends on memory:
+
+* **Rename.** Inference Engine became ServEasy: package `serveasy`, CLI `serveasy` with `se` as an alias, Docker image, database name and user, `SERVEASY_LLM_MODEL`, Grafana dashboard, API title. The GitHub repo is `AK11105/ServEasy`.
+* **Public documentation.** The public site is `website/` (Astro, GitHub Pages). Every statement on it is verified against the code by `website/verify.py` on each build; the build fails if a statement stops being true. The old MkDocs site was removed.
+* **`docs/` is now the internal guide set.** It was reorganized (see `docs/README.md`); no content was dropped.
+* **Dependencies.** `pyjwt`, `anyio` and `certifi` were upgraded after new advisories failed the security audit.
+* **Re-evaluation (step 7 above).** Not finished. The first findings are in `current-priorities.md`; one architectural question is open there (whether the LLM is needed in the CLI).
+
+The success criterion above still applies: if a decision exists only in a conversation, write it down here or in `current-priorities.md`.
