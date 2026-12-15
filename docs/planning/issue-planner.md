@@ -1,15 +1,12 @@
 # Issue Planner
 
-> **Status:** Frozen as of 2026-07-26
+> **Status:** Active. Frozen 2026-07-26, resumed 2026-12 (see `history.md`).
 >
-> Active development paused. All open issues are deferred until the project resumes.
-> See `project-freeze.md` for context and resumption instructions.
+> Items marked ⬜ Backlog were deferred during the freeze and have not been re-evaluated. Work order is in `current-priorities.md`. Items marked ✅ Done were checked against `docs/reference/known-issues.md`; contradictions are listed under *Reconciliation* at the end.
 
 One branch per issue. Branch naming: `fix/<number>-<short-description>` for bugs, `feat/<number>-<short-description>` for enhancements.
 
-Issue detail files: `docs/internal/issues/<number>-<short-description>.md`
-
-See `docs/internal/planning/roadmap.md` for release scope decisions.
+See `docs/planning/roadmap.md` for release scope decisions.
 
 ---
 
@@ -72,102 +69,102 @@ See `docs/internal/planning/roadmap.md` for release scope decisions.
 |---|-------|--------|--------|
 | #42 | Path traversal in deploy via --name / --version flags | `fix/42-path-traversal` | ✅ Done |
 
-### v1.0 — Binary Transport (frozen)
+### v1.0 — Binary Transport (backlog)
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #104 | Native binary input transport (`_bytes` envelope) | `feat/104-bytes-envelope` | 🧊 Frozen |
+| #104 | Native binary input transport (`_bytes` envelope) | `feat/104-bytes-envelope` | ⬜ Backlog |
 
-### v1.0 — Rename (frozen)
-
-| # | Title | Branch | Status |
-|---|-------|--------|--------|
-| #105 | Rename project to ServEasy | `feat/105-rename-serveasy` | 🧊 Frozen |
-
-### v1.0 — Documentation & Positioning (frozen)
+### v1.0 — Rename (backlog)
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #88 | Reposition README and public docs for developer-first audience | `docs/88-reposition-developer-first` | 🧊 Frozen |
+| #105 | Rename project to ServEasy | `feat/105-rename-serveasy` | 🟡 Code, CLI, tests and docs renamed; Docker image build and `serveasy deploy` end-to-end not yet verified |
 
-### v1.1 — Packaging (frozen)
+### v1.0 — Documentation & Positioning (backlog)
+
+| # | Title | Branch | Status |
+|---|-------|--------|--------|
+| #88 | Reposition README and public docs for developer-first audience | `docs/88-reposition-developer-first` | ⬜ Backlog |
+
+### v1.1 — Packaging (backlog)
 
 *artifact → deployment package → endpoint*
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #60 | Add serveasy init command and deploy.yaml lifecycle | `feat/60-init-command-deploy-yaml` | 🧊 Frozen |
-| #26 | Add serveasy package command | `feat/26-package-command` | 🧊 Frozen |
-| #61 | Add inspection result cache by artifact hash | `feat/61-inspection-cache` | 🧊 Frozen |
-| #35 | Cache LLM generation results by artifact hash | `feat/35-llm-cache` | 🧊 Frozen |
+| #60 | Add serveasy init command and deploy.yaml lifecycle | `feat/60-init-command-deploy-yaml` | ⬜ Backlog |
+| #26 | Add serveasy package command | `feat/26-package-command` | ⬜ Backlog |
+| #61 | Add inspection result cache by artifact hash | `feat/61-inspection-cache` | ⬜ Backlog |
+| #35 | Cache LLM generation results by artifact hash | `feat/35-llm-cache` | ⬜ Backlog |
 
-### v2 — Portability (frozen)
+### v2 — Portability (backlog)
 
 *deployment package → multiple targets*
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #27 | Add serveasy export command | `feat/27-export-command` | 🧊 Frozen |
-| #62 | Add BaseDeploymentAdapter ABC and deployment lifecycle interface | `feat/62-deployment-adapter-base` | 🧊 Frozen |
-| #63 | Add local and Docker deployment adapters (Level 3 automated) | `feat/63-adapters-local-docker` | 🧊 Frozen |
-| #64 | Add Modal deployment adapter (Level 3 automated) | `feat/64-adapter-modal` | 🧊 Frozen |
-| #65 | Add Replicate deployment adapter (Level 2 guided) | `feat/65-adapter-replicate` | 🧊 Frozen |
-| #66 | Add --target flag to deploy command | `feat/66-deploy-target-flag` | 🧊 Frozen |
+| #27 | Add serveasy export command | `feat/27-export-command` | ⬜ Backlog |
+| #62 | Add BaseDeploymentAdapter ABC and deployment lifecycle interface | `feat/62-deployment-adapter-base` | ⬜ Backlog |
+| #63 | Add local and Docker deployment adapters (Level 3 automated) | `feat/63-adapters-local-docker` | ⬜ Backlog |
+| #64 | Add Modal deployment adapter (Level 3 automated) | `feat/64-adapter-modal` | ⬜ Backlog |
+| #65 | Add Replicate deployment adapter (Level 2 guided) | `feat/65-adapter-replicate` | ⬜ Backlog |
+| #66 | Add --target flag to deploy command | `feat/66-deploy-target-flag` | ⬜ Backlog |
 
-### v2.1 — Developer Experience (frozen)
+### v2.1 — Developer Experience (backlog)
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #36 | Extend LLM interpretation to suggest sample_input | `feat/36-suggest-sample-input` | 🧊 Frozen |
-| #28 | Add serveasy snippets command | `feat/28-snippets-command` | 🧊 Frozen |
-| #30 | Add --explain flag to deploy | `feat/30-explain-flag` | 🧊 Frozen |
-| #31 | Add POST /admin/reload endpoint | `feat/31-admin-reload` | 🧊 Frozen |
-| #32 | Add --dry-run flag to fix command | `feat/32-fix-dry-run` | 🧊 Frozen |
-| #33 | Add serveasy benchmark command | `feat/33-benchmark-command` | 🧊 Frozen |
-| #34 | Add GET /models/{name}/{version}/metadata endpoint | `feat/34-metadata-endpoint` | 🧊 Frozen |
+| #36 | Extend LLM interpretation to suggest sample_input | `feat/36-suggest-sample-input` | ⬜ Backlog |
+| #28 | Add serveasy snippets command | `feat/28-snippets-command` | ⬜ Backlog |
+| #30 | Add --explain flag to deploy | `feat/30-explain-flag` | ⬜ Backlog |
+| #31 | Add POST /admin/reload endpoint | `feat/31-admin-reload` | ⬜ Backlog |
+| #32 | Add --dry-run flag to fix command | `feat/32-fix-dry-run` | ⬜ Backlog |
+| #33 | Add serveasy benchmark command | `feat/33-benchmark-command` | ⬜ Backlog |
+| #34 | Add GET /models/{name}/{version}/metadata endpoint | `feat/34-metadata-endpoint` | ⬜ Backlog |
 
-### v3 — Exposure (frozen)
+### v3 — Exposure (backlog)
 
 *endpoint → public endpoint*
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #68 | Add BaseExposureProvider ABC and exposure provider interface | `feat/68-exposure-provider-base` | 🧊 Frozen |
-| #69 | Add ngrok and cloudflared exposure providers | `feat/69-providers-ngrok-cloudflared` | 🧊 Frozen |
-| #70 | Add serveasy expose command | `feat/70-expose-command` | 🧊 Frozen |
-| #71 | Add --mode flag to deploy command (local / lan / public) | `feat/71-deploy-mode-flag` | 🧊 Frozen |
+| #68 | Add BaseExposureProvider ABC and exposure provider interface | `feat/68-exposure-provider-base` | ⬜ Backlog |
+| #69 | Add ngrok and cloudflared exposure providers | `feat/69-providers-ngrok-cloudflared` | ⬜ Backlog |
+| #70 | Add serveasy expose command | `feat/70-expose-command` | ⬜ Backlog |
+| #71 | Add --mode flag to deploy command (local / lan / public) | `feat/71-deploy-mode-flag` | ⬜ Backlog |
 
-### v4 — Intelligence (frozen)
+### v4 — Intelligence (backlog)
 
 *model → best deployment strategy*
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #67 | Add target recommendation engine based on artifact metadata | `feat/67-target-recommender` | 🧊 Frozen |
+| #67 | Add target recommendation engine based on artifact metadata | `feat/67-target-recommender` | ⬜ Backlog |
 
 ---
 
-## Tier 3 — Observability & Infrastructure (frozen)
+## Tier 3 — Observability & Infrastructure (backlog)
 
 *Pre-existing issues from early project setup. Open on GitHub, not prioritized before freeze.*
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #4 | Add Loki + Alloy to the observability stack for structured log aggregation | `feat/4-loki-alloy` | 🧊 Frozen |
-| #11 | Ship Prometheus alerting rules for key inference metrics | `feat/11-prometheus-alerting-rules` | 🧊 Frozen |
+| #4 | Add Loki + Alloy to the observability stack for structured log aggregation | `feat/4-loki-alloy` | ⬜ Backlog |
+| #11 | Ship Prometheus alerting rules for key inference metrics | `feat/11-prometheus-alerting-rules` | ⬜ Backlog |
 
 ---
 
-## Tier 4 — Testing (frozen)
+## Tier 4 — Testing (backlog)
 
 *Execution order: #96 → #95 → #97 → #98. Infrastructure first, then coverage, then integration, then reorganize.*
 
 | # | Title | Branch | Status |
 |---|-------|--------|--------|
-| #96 | chore: consolidate test infrastructure and fixtures | `chore/96-test-infrastructure` | 🧊 Frozen |
-| #95 | test: cover untested production paths | `test/95-coverage-gaps` | 🧊 Frozen |
-| #97 | test: add integration and E2E test layer | `test/97-integration-e2e` | 🧊 Frozen |
-| #98 | chore: reorganize test suite by module | `chore/98-test-reorganization` | 🧊 Frozen |
+| #96 | chore: consolidate test infrastructure and fixtures | `chore/96-test-infrastructure` | ⬜ Backlog |
+| #95 | test: cover untested production paths | `test/95-coverage-gaps` | ⬜ Backlog |
+| #97 | test: add integration and E2E test layer | `test/97-integration-e2e` | ⬜ Backlog |
+| #98 | chore: reorganize test suite by module | `chore/98-test-reorganization` | ⬜ Backlog |
 
 ---
 
@@ -187,7 +184,7 @@ See `docs/internal/planning/roadmap.md` for release scope decisions.
 
 ## Summary
 
-| Category | Done | Frozen | Total |
+| Category | Done | Backlog | Total |
 |---|---|---|---|
 | Bugs | 12 | 0 | 12 |
 | v1.0 Engine | 9 | 0 | 9 |
@@ -206,3 +203,16 @@ See `docs/internal/planning/roadmap.md` for release scope decisions.
 | Testing | 0 | 4 | 4 |
 | CI & DevOps | 7 | 0 | 7 |
 | **Total** | **35** | **31** | **66** |
+
+---
+
+## Reconciliation with known issues (2026-12)
+
+Items marked Done above whose behaviour is still contradicted by `docs/reference/known-issues.md`. Treat them as reopened until the listed behaviour is fixed.
+
+| # | Marked Done | What the code still does |
+|---|---|---|
+| #3 | Models visible to Docker, reload discovers new models | The image sets `MODELS_DIR` but the code never reads it (models come from `./models`). Reload reuses the already-imported `definition.py`, so edits need a restart. The arq worker has no reload. |
+| #59 | Pickle safety gate | A pickle whose format is detected as `unknown` loads without `--allow-load`. `deploy` validation loads the artifact and runs generated code in the CLI process even when deserialization was declined. |
+| #24 | `--yes` flag for CI mode | `--yes` without `--sample-input` fails unless the interpretation stage supplies a sample. |
+| #5 | Grafana dashboard | The `job_queue_depth` panel is wrong with Redis (incremented by the API, decremented in the worker, so the scraped value only grows). Async jobs are not in the request, error or latency panels. |

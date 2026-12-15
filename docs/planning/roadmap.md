@@ -1,6 +1,6 @@
 # Roadmap
 
-*Last updated: 2026-07-26*
+*Last updated: 2026-12-11. Current work order: `current-priorities.md`.*
 
 ---
 
@@ -28,7 +28,7 @@ The CLI, HTTP interface, and Playground are runtime consumers built on top of th
 
 This roadmap represents **committed development work**.
 
-Architectural directions that have been intentionally deferred are documented separately in **`docs/internal/planning/future-architecture.md`** and **must not** be interpreted as part of the implementation roadmap until explicitly adopted.
+Architectural directions that have been intentionally deferred are documented separately in **`docs/planning/future-architecture.md`** and **must not** be interpreted as part of the implementation roadmap until explicitly adopted.
 
 ---
 

@@ -1,6 +1,6 @@
 # Known Issues
 
-Development is paused. These are defects in the current code, listed so the rest of the documentation can describe what actually happens.
+Defects in the current code, each checked against the running code by the docs build (`website/verify.py`). Fix order is in `docs/planning/current-priorities.md`. When one is fixed, update the matching claim in `website/verify.py` and the Help page, then remove it here.
 
 ## Security
 
