@@ -411,14 +411,13 @@ def _():
     eq((sla.DEFAULT_TIMEOUT_S, sla.SLA_TIMEOUTS), (None, {}))
 
 
-@claim("exec.nodevice", "OnnxExecutor and TritonExecutor define no device attribute, which synchronous requests need")
+@claim("exec.nodevice", "OnnxExecutor, TritonExecutor and custom executors need no device attribute: the service falls back to the class name")
 def _():
-    for f in ("onnx_executor.py", "triton_executor.py"):
-        assert "self.device" not in src("serveasy/execution/" + f) and "device =" not in src("serveasy/execution/" + f), f
-    assert "executor.device" in src("serveasy/services/prediction_service.py")
+    assert 'getattr(executor, "device"' in src("serveasy/services/prediction_service.py")
+    assert "executor.device," not in src("serveasy/services/prediction_service.py")
 
 
-@claim("exec.custom.500", "A custom executor without a device attribute makes synchronous predictions fail with 500")
+@claim("exec.custom.ok", "A custom executor without a device attribute serves synchronous predictions (200)")
 def _():
     code = '''
 from fastapi.testclient import TestClient
@@ -434,7 +433,7 @@ with TestClient(app, raise_server_exceptions=False) as c:
     print("STATUS", r.status_code)
 '''
     out = run_py(code, {"API_KEYS": "admin-key:t:predict,admin"})
-    assert "STATUS 500" in out.stdout, out.stdout + out.stderr
+    assert "STATUS 200" in out.stdout, out.stdout + out.stderr
 
 
 @claim("exec.triton.local", "TritonExecutor stores its URL but never uses it: it runs the callable in a local thread pool")
@@ -444,11 +443,31 @@ def _():
     assert "ThreadPoolExecutor" in s and "InferenceServerClient" not in s
 
 
-@claim("exec.sync.blocks", "Synchronous inference waits on the result inside the async handler (blocks the event loop)")
+@claim("exec.sync.offloop", "Synchronous inference runs off the event loop (asyncio.to_thread), so a slow model does not stall other requests")
 def _():
-    ex = "".join(p.read_text(encoding="utf-8") for p in (REPO / "serveasy/execution").glob("*.py"))
-    assert ".result(" in ex
-    assert "async def" in src("serveasy/services/prediction_service.py")
+    s = src("serveasy/services/prediction_service.py")
+    assert s.count("asyncio.to_thread(") == 2
+    code = '''
+import threading, time
+from fastapi.testclient import TestClient
+from serveasy.adapters.http.app import app
+import serveasy.adapters.http.deps as deps
+from serveasy.execution.base import BaseExecutor
+class Slow(BaseExecutor):
+    def submit(self, fn, *a, timeout_s=None):
+        time.sleep(1.5)
+        return fn(*a)
+    def submit_background(self, fn, *a): pass
+with TestClient(app, raise_server_exceptions=False) as c:
+    deps.get_execution_policy()._executors["cpu"] = Slow()
+    t = threading.Thread(target=lambda: c.post("/predict", headers={"X-API-Key": "admin-key"}, json={"model": "echo", "version": "v2", "data": 1}))
+    t.start(); time.sleep(0.3)
+    start = time.time(); r = c.get("/health"); took = time.time() - start
+    t.join()
+    print("HEALTH", r.status_code, "FAST" if took < 1.0 else "SLOW", round(took, 2))
+'''
+    out = run_py(code, {"API_KEYS": "admin-key:t:predict,admin"})
+    assert "HEALTH 200 FAST" in out.stdout, out.stdout + out.stderr[-400:]
 
 
 # ------------------------------------------------------------------- jobs
@@ -1152,6 +1171,18 @@ def _():
     s = src("serveasy/cli/commands/serve.py")
     assert "serveasy.adapters.http.app:app" in s and 'os.environ["MODELS_DIR"]' in s
     assert "127.0.0.1" in src("serveasy/cli/__main__.py")
+
+
+@claim("embed.mount", "mount_models(app, ...) adds /predict, /predict/batch and a model list to an existing FastAPI app, using the same registry and routing, with caller-supplied dependencies")
+def _():
+    from fastapi import FastAPI
+    from serveasy.embed import mount_models
+    app = FastAPI()
+    router = mount_models(app, models_dir=TMP / "embed-models", prefix="/ml")
+    paths = {r.path for r in app.routes}
+    assert {"/ml", "/ml/{model}/predict", "/ml/{model}/predict/batch"} <= paths, paths
+    s = src("serveasy/embed.py")
+    assert "routing_store" in s and "ModelRegistry" in s and "dependencies" in s
 
 
 @claim("cli.formats", "Formats are detected from .pkl/.pickle, .joblib, .pt/.pth, .onnx, .safetensors, or a directory, with a magic-byte fallback")

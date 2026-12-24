@@ -1,47 +1,44 @@
 # Current Priorities
 
-*Written 2026-12-11, after the freeze ended. This is an assessment from reading the code and from the checks in `website/verify.py`. It has not yet been validated by running `serveasy deploy` end to end (that needs a Groq key).*
+*Written 2026-12-11, after the freeze ended; status section added 2026-12-25. Validated by running `serveasy deploy`, `serveasy serve` and a prediction end to end from an installed wheel (no LLM needed).*
 
 Goal: make the product usable. Usable means (1) a new user can run `serveasy deploy model.pkl` and get a prediction, (2) the server's errors are honest (`400`/`403`/`404`, not `500`), and (3) nothing runs untrusted code or leaks another tenant's data.
 
 Every item below is listed with its current behaviour in `docs/reference/known-issues.md`.
 
-## Step 0: prove the happy path
+## Status, 2026-12-25 (branch `moonshot`, local commits only)
 
-* One live test, `test_generate_live_sklearn`, failed with a `NotFound` error from Groq. Cause unconfirmed. If the default model `llama-3.3-70b-versatile` is retired, `deploy` fails for everyone.
-* With a key set, run deploy, serve, predict on a real `.pkl`. Record the result here.
+The P0 and most of the P1 items below were fixed overnight on `moonshot`. Each fix has a regression test and the matching `website/verify.py` claim now asserts the new behaviour. Nothing was pushed or published.
 
-## P0: users hit these first
+Done:
 
-| Issue | Why it blocks |
-|---|---|
-| Auto-versioning compares versions as text; once `v10` exists, `v10` is proposed again and overwritten | Silent data loss |
-| `MODELS_DIR` is set in the image but never read | Deployed models may not appear in the container |
-| Hot reload reuses the imported `definition.py`; the arq worker has no reload | A deployed or fixed model keeps serving old code |
-| `--routing canary` makes primary and canary the same version; `canary_percent: N` gives the canary `N-1` percent | Routing does the wrong thing |
-| `--yes` without `--sample-input` fails | CI mode is unreliable |
+* Numeric auto-versioning; `MODELS_DIR` read by server and CLI; reload re-reads `definition.py` from disk; a model deployed after startup is found on its first request; the arq worker refreshes a changed definition before each job.
+* Routing rules live in `<models dir>/routes.json` (override with `ROUTING_FILE`), not in package source; the server re-reads the file when it changes. `canary_percent` is exact. `--routing canary` splits against the previously routed version; `--routing ab` is 50/50; with no earlier version it falls back to static and says so.
+* HTTP: missing scope `403`, unknown or foreign job `404`, unroutable model or validator rejection `400`. Async endpoints apply routing. Jobs record `tenant_id` (additive migration; history kept) and are private to their tenant (admin can read all). Rate limits on `/predict/batch`, `/predict/async`, `/predict/async/batch`.
+* CLI: deterministic code generation (templates for sklearn, XGBoost, LightGBM, CatBoost, ONNX, sentence-transformers); the LLM is opt-in with `--ai`; no template and no `--ai` writes a scaffold. `--yes` without `--sample-input` infers one when it can. Declined deserialization never loads the artifact. Files with an unrecognised extension are gated like pickles. Validation runs in a separate process. The success message no longer crashes on Windows consoles.
+* Synchronous predictions run off the event loop; executors no longer need a `device` attribute; tracing is skipped when only the OpenTelemetry API (no SDK) is installed.
+* Packaging: the top-level package is now `serveasy`; `serveasy serve` added; runtime state is relative to the working directory; `.gitignore` rules `models/` and `logs/` had been hiding `serveasy/domain/models` and `serveasy/infra/logs` from the wheel. The wheel was built and exercised from a clean virtualenv (deploy, serve, predict, live canary).
+* `serveasy.embed.mount_models(app, ...)` for embedding in an existing FastAPI app.
 
-## P0 beyond a laptop (security)
+Not done, and why:
 
-* Pickle gate bypass for `unknown`-format files.
-* `deploy` validation runs generated code in the CLI process even if deserialization was declined.
-* Job lookups are not tenant-scoped.
-* Batch and async endpoints are not rate limited.
+* Not run: Docker (deployment is handled last, by the owner; the Dockerfile and Compose files only had paths edited), Postgres, Redis, the arq worker against a real Redis, a live Groq call. The LLM paths (`--ai`, `fix`) are tested with mocks only.
+* The one live test, `test_generate_live_sklearn`, failed against Groq with `NotFound` (it hits the default model `llama-3.3-70b-versatile`). It was run once by accident with the owner's key during the overnight work. The model has probably been retired; confirm and change the default (`SERVEASY_LLM_MODEL`) before relying on `--ai`.
+* Not published to PyPI (no credentials, by design). The Start page still says `git clone`; switch it to `pip install serveasy` only after publishing.
+* Static pickle analysis (`pickletools` plus an allow-list unpickler) and component facts (embedded, built-in, custom preprocessing) are not built. Templates cover the common frameworks using the inspector's existing facts, which still load the artifact.
+* No template for PyTorch, Transformers, safetensors or directories (scaffold, or `--ai`). `torch_extractor` still calls `torch.load(..., weights_only=True)`; whether its `full_model` branch is reachable is unchecked.
+* `--device` is still not saved; `fix` still requires the class name `_GeneratedModel`; `TritonExecutor` still ignores its URL.
+* Observability gaps (P2) and the test-suite planner items (P3) are untouched.
 
-## P1: wrong behaviour
+## Remaining P1 and P2
 
-* Missing scope, unknown job, omitted version and validator rejection all return `500` (should be `403`, `404`, `400`). Probably one shared exception-handling fix.
-* Synchronous predictions block the event loop.
-* `OnnxExecutor`, `TritonExecutor` and custom executors without `device` fail with `500`; `TritonExecutor` ignores its `url`.
-* `--device` is not saved; `fix` requires the generated class name `_GeneratedModel`.
-
-## P2: observability
-
-Async jobs are absent from metrics and traces; `job_queue_depth` only grows with Redis; OpenTelemetry API without the SDK crashes startup.
+* `--device` not saved; `fix` requires `_GeneratedModel`; `TritonExecutor` ignores `url`.
+* Async jobs absent from metrics and traces; `job_queue_depth` only grows with Redis.
+* A synchronous timeout still returns `500` and the thread keeps running.
 
 ## P3: tests and structure
 
-Planner items #96, #95, #97, #98 (in that order). Do #97 (integration and E2E) early: it would have caught most of P0.
+Planner items #96, #95, #97, #98 (in that order). Do #97 (integration and E2E) early. The overnight work added integration-style tests (`tests/test_http_behaviour.py`, `tests/test_cli_deterministic_deploy.py`, `tests/test_packaging.py`) but there is still no test that runs the real server and worker against Redis and Postgres.
 
 ## New features
 
@@ -49,7 +46,7 @@ Everything from v1.1 onward stays in the backlog until P0 and P1 are done. One e
 
 ## Open decision: is the LLM needed in the CLI?
 
-Status: direction chosen 2026-12-15 (see Decisions log at the end); exact scope not final. Plan it together with component detection, after Step 0.
+Status: direction chosen 2026-12-15 (see Decisions log at the end). Deterministic templates and `--ai` opt-in are done (2026-12-25). Static pickle analysis and component facts are still open.
 
 Where it is used (all in the CLI; the server never calls an LLM):
 
@@ -93,9 +90,9 @@ This is the same direction as the LLM proposal above (deterministic facts and te
 Goal set 2026-12-15. Findings from checking the current state (2026-12-15):
 
 * PyPI: `https://pypi.org/pypi/serveasy/json` returned 404, so the name looked unclaimed when checked. A name is only reserved by publishing. `se` is already taken on PyPI; that matters only for a package named `se` (our `se` command is a console-script alias), but if both were installed the two scripts would collide.
-* The wheel ships a top-level package named `app` (`[tool.hatch.build.targets.wheel] packages = ["app"]`). Installing that into site-packages would clash with any other `app` package. It needs to become `serveasy` before publishing. Size of that change: 82 Python files, 891 import lines, plus string references (`Dockerfile` uvicorn target, `docker-compose.yml` worker command, `pyproject.toml` script entries, test patch targets).
+* (Done 2026-12-25: the package is now `serveasy`.) The wheel shipped a top-level package named `app` (`[tool.hatch.build.targets.wheel] packages = ["app"]`). Installing that into site-packages would clash with any other `app` package. It needs to become `serveasy` before publishing. Size of that change: 82 Python files, 891 import lines, plus string references (`Dockerfile` uvicorn target, `docker-compose.yml` worker command, `pyproject.toml` script entries, test patch targets).
 * Models are read from `./models` relative to the working directory, and `MODELS_DIR` is not read (known issue). That works for a pip install used from a project folder, but the Docker/`MODELS_DIR` mismatch should be fixed first.
-* The public Start page keeps `git clone` until `pip install` actually works. Do not document it earlier.
+* The public Start page keeps `git clone` until the package is published. The wheel installs and runs from a clean virtualenv (2026-12-25), so what remains is publishing it (name check, TestPyPI first).
 
 ## Decisions log
 
@@ -104,6 +101,7 @@ Goal set 2026-12-15. Findings from checking the current state (2026-12-15):
 | 2026-12-15 | Component detection and the LLM-reduction work are planned as one design, after Step 0. |
 | 2026-12-15 | Embedded FastAPI integration (`mount_model(app, ...)` or a generated router, no extra port) added to the backlog; not scheduled until P0 is done. |
 | 2026-12-15 | Distribution goal is a pip-installable package (`pip install serveasy`). |
+| 2026-12-25 | Overnight work on `moonshot`, owner asleep: breaking changes accepted where the docs called for them (package rename, error codes); deterministic-first deploy with LLM opt-in; routing moved to a data file. Local commits only; nothing pushed, published or merged. |
 | 2026-12-15 | Public demo endpoint: no decision (left open). |
 | 2026-12-15 | Generalising to an artifact-to-runtime engine (Python functions, MCP tools): no decision (left open). Reference: design chats of 2026-11. |
 

@@ -55,7 +55,7 @@ GRAFANA_PASSWORD=&lt;strong password&gt;</code></pre>
 
 <h2 id="things-that-behave-differently-at-scale">Things that behave differently at scale</h2>
 <ul>
-<li data-claim="exec.sync.blocks">A synchronous prediction occupies the server's event loop while it runs. One slow model slows every request in that process. Move slow models to <a href="async.html">async jobs</a>.</li>
+<li data-claim="exec.sync.offloop">A synchronous prediction runs on a worker thread of its executor, so one slow model does not stall the event loop, but it does hold a worker. Size <code>CPU_EXECUTOR_WORKERS</code> for your slowest model, or move it to <a href="async.html">async jobs</a>.</li>
 <li data-claim="rate.mode">With several API processes, set <code>REDIS_URL</code>: otherwise each process counts rate limits on its own.</li>
 <li data-claim="obs.queue.leak">With Redis, the <code>job_queue_depth</code> gauge only goes up. Do not alert on it.</li>
 <li data-claim="infra.pg.required">If <code>DATABASE_URL</code> is set but Postgres is down, the server will not start. There is no fallback to SQLite.</li>

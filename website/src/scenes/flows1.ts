@@ -57,7 +57,7 @@ export const request: SceneDef = {
       text: c('api.sync.makes.job', 'Synchronous requests also create a job record') + ', so every prediction is traceable.',
       acts: [{ do: 'go', tok: 'req', edge: 'e6' }, { do: 'label', tok: 'req', text: 'job created', t: 0.9 }, { do: 'pulse', node: 'job', t: 0.9 }] },
     { at: 'executor', title: 'Which thread pool?',
-      text: c('exec.policy', 'The execution policy maps <code>model:version</code> to an executor; <code>echo:v1</code> uses <code>gpu</code>, everything unlisted uses <code>cpu</code>.') + ' ' + c('exec.sync.blocks', 'The handler waits for the result on the server’s event loop.'),
+      text: c('exec.policy', 'The execution policy maps <code>model:version</code> to an executor; <code>echo:v1</code> uses <code>gpu</code>, everything unlisted uses <code>cpu</code>.') + ' ' + c('exec.sync.offloop', 'The call runs on the executor’s worker thread; the event loop stays free.'),
       acts: [{ do: 'go', tok: 'req', edge: 'e7' }, { do: 'label', tok: 'req', text: 'gpu pool', t: 0.9 }, { do: 'pulse', node: 'executor', t: 0.9 }] },
     { at: 'pipeline', title: 'The model runs',
       text: 'Preprocess, validate, <code>predict()</code>, postprocess. See <a href="how-it-works.html#the-inference-pipeline">the pipeline</a>.',

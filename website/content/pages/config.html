@@ -78,9 +78,9 @@ DEFAULT_TIMEOUT_S = None</code></pre>
 <li data-claim="exec.timeout">A timeout returns <code>500</code>; the thread is not stopped.</li>
 </ul>
 <h3 id="adding-a-custom-executor">Adding a custom executor</h3>
-<p data-claim="exec.custom.500 exec.nodevice">Executors need a <code>device</code> attribute. <code>OnnxExecutor</code> and <code>TritonExecutor</code> lack one, and so does any custom executor that does not set it, so a synchronous request routed to them fails with <code>500</code>. Set it yourself:</p>
+<p data-claim="exec.custom.ok exec.nodevice">A custom executor only needs <code>submit()</code> and <code>submit_background()</code>. A <code>device</code> attribute is optional (it is used for the executor metric labels and logs), so <code>OnnxExecutor</code> and <code>TritonExecutor</code> work as they are:</p>
 <pre><code>executor = OnnxExecutor(max_workers=4)
-executor.device = "onnx"          # required
+executor.device = "onnx"          # optional: a label for metrics and logs
 # register it in serveasy/adapters/http/deps.py get_execution_policy(), then
 # reference "onnx" in EXECUTION_POLICY</code></pre>
 <p data-claim="exec.triton.local"><code>TritonExecutor</code> keeps its URL but never uses it: it runs your function in a local thread pool and sends nothing to Triton. To use Triton, call its client from your model's <code>predict()</code>.</p>

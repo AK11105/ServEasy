@@ -25,7 +25,8 @@ Plug in a trained artifact. The engine handles the rest.
 
 - **HTTP inference serving** — sync, batch, and async endpoints out of the box
 - **Inference Playground** — built-in web UI at `/playground` for testing predictions in-browser
-- **LLM-assisted deployment CLI** — deploy a `.pkl`, `.onnx` or PyTorch artifact with generated serving code
+- **Deployment CLI** — `serveasy deploy` turns a scikit-learn, XGBoost, LightGBM, CatBoost, ONNX or sentence-transformers file into a served model from built-in templates (no LLM needed; `--ai` adds one for other frameworks)
+- **Embeddable** — `serveasy.embed.mount_models(app)` serves models from inside your own FastAPI app
 - **Model versioning + routing** — static, canary and A/B strategies
 - **Async job queue** — arq + Redis, or in-process when Redis is not configured
 - **Execution policy** — per-model thread pools and timeouts
@@ -70,12 +71,12 @@ No Docker required. SQLite and an in-process thread pool handle everything local
 
 ```bash
 uv sync --extra cli --extra frameworks
-export GROQ_API_KEY=<your-key>
 
 uv run serveasy deploy ./sentiment.pkl
+uv run serveasy serve
 ```
 
-The CLI inspects the artifact, generates `load()` and `predict()` with an LLM, validates the pipeline and writes the definition file. It loads and runs the artifact, so only use files you trust.
+The CLI inspects the artifact, writes `load()` and `predict()` from a built-in template, validates the pipeline in a separate process and writes the definition file and a routing rule. A running server picks the model up on its first request. It loads and runs the artifact, so only use files you trust. For frameworks without a template (PyTorch, Transformers), pass `--ai` with `GROQ_API_KEY` set, or complete the scaffold by hand.
 
 Non-interactive (CI):
 

@@ -136,7 +136,7 @@ export const timeline: SceneDef = {
   ],
   steps: [
     { title: 'Synchronous: you wait',
-      text: c('exec.sync.blocks', 'The handler waits for the result on the server’s event loop, so a slow model holds up every other request in the same process.'),
+      text: c('exec.sync.offloop', 'The handler awaits the result while the call runs on a worker thread, so a slow model does not stall the event loop.'),
       acts: [{ do: 'grow', id: 'sy', dur: 1.8 }, { do: 'grow', id: 'ss', dur: 1.4, t: 0.3 }, { do: 'grow', id: 'so', dur: 1.4, t: 0.5 }] },
     { title: 'Asynchronous: submit returns at once',
       text: c('api.async.submit', 'The server answers right away with <code>200</code> and a <code>job_id</code>.') + ' The model has not run yet.',

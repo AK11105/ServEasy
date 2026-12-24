@@ -38,12 +38,10 @@ desc: Find your error message or status code, and read the complete list of know
 <p data-claim="api.validator.400">Your validator rejected the input (<code>400</code>, "Invalid input: …"). Check the request against your validator.</p></details>
 
 <details data-q="500 timed out timeout sla slow event loop blocked slow requests"><summary>Requests are slow, or everything stalls while one model runs</summary>
-<p data-claim="exec.sync.blocks">Synchronous predictions block the event loop, so one slow call delays the rest in the same process. Move slow models to <a href="async.html">async jobs</a>, or run several server processes.</p>
+<p data-claim="exec.sync.offloop">Synchronous predictions run off the event loop, so one slow model does not stall other requests. They still occupy a worker thread of their executor, so a pool that is full of slow calls queues the rest. Move very slow models to <a href="async.html">async jobs</a>, or raise <code>CPU_EXECUTOR_WORKERS</code>.</p>
 <p data-claim="exec.sla">There is no timeout unless you set one in <code>serveasy/config/sla.py</code>.</p>
 <p data-claim="exec.timeout">When a timeout fires it returns <code>500</code> and the thread keeps running to the end.</p></details>
 
-<details data-q="500 executor device onnx triton custom executor attribute"><summary><code>500</code> on every request after I added an executor</summary>
-<p data-claim="exec.custom.500 exec.nodevice">The service reads <code>executor.device</code>, and your executor has none. Add <code>executor.device = "name"</code>. <code>OnnxExecutor</code> and <code>TritonExecutor</code> need the same one-liner.</p></details>
 
 <details data-q="edit changed definition reload not updating old code stale"><summary>I edited <code>definition.py</code> and reload did not change anything</summary>
 <p data-claim="reload.edit">Reload re-reads an edited <code>definition.py</code> from disk. A model added after startup needs no reload at all.</p>
@@ -95,8 +93,6 @@ desc: Find your error message or status code, and read the complete list of know
 <div class="tablewrap"><table>
 <thead><tr><th>Issue</th><th>Actual behaviour</th></tr></thead>
 <tbody>
-<tr data-claim="exec.sync.blocks"><td>Synchronous predictions block the event loop</td><td>A slow call delays other requests in the same process</td></tr>
-<tr data-claim="exec.nodevice exec.custom.500"><td><code>OnnxExecutor</code>, <code>TritonExecutor</code> and device-less custom executors</td><td>Synchronous requests routed to them fail with <code>500</code></td></tr>
 <tr data-claim="exec.triton.local"><td><code>TritonExecutor</code> ignores its URL</td><td>Runs locally; sends nothing to Triton</td></tr>
 <tr data-claim="exec.gpu.label"><td>The <code>gpu</code> executor</td><td>A smaller thread pool; no device placement</td></tr>
 <tr data-claim="route.ab.shortfall"><td>A/B weights not summing to 100</td><td>Some requests fail</td></tr>

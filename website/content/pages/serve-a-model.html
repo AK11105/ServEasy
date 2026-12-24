@@ -94,3 +94,16 @@ class TenFeatures(BaseValidator):
 <li data-claim="worker.refresh">The async worker reloads a changed definition before its next job.</li>
 <li data-claim="env.modelsdir">Set <code>MODELS_DIR</code> to keep models somewhere other than <code>./models</code>; the server and the CLI both read it.</li>
 </ul>
+
+<h2 id="option-c-use-it-inside-your-own-fastapi-app">Option C: use it inside your own FastAPI app</h2>
+<p data-claim="embed.mount">If you already run a FastAPI service, mount the models into it instead of running a second server. There is no extra port, no job store and no queue; your app keeps authentication and everything else.</p>
+<pre><code>from fastapi import FastAPI, Depends
+from serveasy.embed import mount_models
+
+app = FastAPI()
+mount_models(app, models_dir="models", prefix="/ml", dependencies=[Depends(your_auth)])
+
+# POST /ml/sentiment/predict        {"data": "great film"}
+# POST /ml/sentiment/predict/batch  {"items": ["a", "b"]}
+# GET  /ml                          lists the models</code></pre>
+<p>Versions are routed by the same rules as the server, and a model deployed later is found on its first request.</p>

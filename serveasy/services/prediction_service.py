@@ -1,3 +1,4 @@
+import asyncio
 import time
 from typing import Any
 
@@ -86,11 +87,14 @@ class PredictionService:
                 logger.info(
                     event="PredictionStarted", component=_COMPONENT,
                     request_id=request_id, job_id=str(job_id),
-                    model_id=model_name, version=version, executor=executor.device,
+                    model_id=model_name, version=version, executor=getattr(executor, "device", type(executor).__name__),
                 )
 
                 # Only the CPU-bound pipeline.run() goes into the thread pool.
-                result = executor.submit(lambda: pipeline.run(payload), timeout_s=effective_timeout)
+                # Off the event loop: a slow model must not stall every other request.
+                result = await asyncio.to_thread(
+                    executor.submit, lambda: pipeline.run(payload), timeout_s=effective_timeout
+                )
 
                 await self._job_service.mark_succeeded(job_id, result)
 
@@ -215,11 +219,11 @@ class PredictionService:
             logger.info(
                 event="PredictionStarted", component=_COMPONENT,
                 request_id=request_id, job_id=str(job_id),
-                model_id=model_name, version=version, executor=executor.device,
+                model_id=model_name, version=version, executor=getattr(executor, "device", type(executor).__name__),
             )
 
-            result = executor.submit_batch(
-                lambda: pipeline.run_batch(payloads), timeout_s=effective_timeout
+            result = await asyncio.to_thread(
+                executor.submit_batch, lambda: pipeline.run_batch(payloads), timeout_s=effective_timeout
             )
 
             await self._job_service.mark_succeeded(job_id, result)
