@@ -11,7 +11,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
 
 
 def _inspect(path):
-    from app.cli.core.inspector import inspect_artifact
+    from serveasy.cli.core.inspector import inspect_artifact
     return inspect_artifact(str(path))
 
 

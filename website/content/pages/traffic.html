@@ -12,7 +12,7 @@ desc: Send requests to different model versions with static, canary and A/B rout
 <li data-claim="route.explicit">A request that names a <code>version</code> always gets that version. Routing is skipped.</li>
 <li data-claim="api.async.routing">Routing applies to <code>/predict</code>, <code>/predict/batch</code> and both async endpoints.</li>
 <li data-claim="api.noroute.400">A model with no rule and no version in the request returns <code>400</code>.</li>
-<li data-claim="route.live">Rules written by <code>serveasy deploy</code> live in <code>routes.json</code> beside the models and apply without a restart. They override the built-in <code>ROUTES</code> in <code>app/config/routing.py</code>.</li>
+<li data-claim="route.live">Rules written by <code>serveasy deploy</code> live in <code>routes.json</code> beside the models and apply without a restart. They override the built-in <code>ROUTES</code> in <code>serveasy/config/routing.py</code>.</li>
 </ul>
 
 <h2 id="try-it">Try it</h2>

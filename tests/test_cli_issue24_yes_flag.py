@@ -43,7 +43,7 @@ class TestYesFlagRegistered:
         """--yes is recognized by the deploy subcommand."""
         result = subprocess.run(
             [
-                _venv_python(), "-m", "app.cli", "deploy", str(FIXTURE),
+                _venv_python(), "-m", "serveasy.cli", "deploy", str(FIXTURE),
                 "--name", "test", "--version", "v1",
                 "--device", "cpu", "--routing", "static",
                 "--sample-input", "hello", "--yes",
@@ -63,7 +63,7 @@ class TestYesFlagRegistered:
 
         result = subprocess.run(
             [
-                _venv_python(), "-m", "app.cli", "fix", str(tmp_path),
+                _venv_python(), "-m", "serveasy.cli", "fix", str(tmp_path),
                 "--sample-input", "hello", "--yes",
             ],
             capture_output=True, text=True, cwd=str(ROOT),
@@ -75,7 +75,7 @@ class TestYesFlagRegistered:
     def test_deploy_help_mentions_yes(self):
         """--yes appears in deploy --help output."""
         result = subprocess.run(
-            [_venv_python(), "-m", "app.cli", "deploy", "--help"],
+            [_venv_python(), "-m", "serveasy.cli", "deploy", "--help"],
             capture_output=True, text=True, cwd=str(ROOT),
         )
         assert "--yes" in result.stdout
@@ -83,7 +83,7 @@ class TestYesFlagRegistered:
     def test_fix_help_mentions_yes(self):
         """--yes appears in fix --help output."""
         result = subprocess.run(
-            [_venv_python(), "-m", "app.cli", "fix", "--help"],
+            [_venv_python(), "-m", "serveasy.cli", "fix", "--help"],
             capture_output=True, text=True, cwd=str(ROOT),
         )
         assert "--yes" in result.stdout
@@ -99,8 +99,8 @@ class TestDeployYesSkipsDeserializationPrompt:
 
     def test_yes_auto_approves_allow_load(self, monkeypatch):
         """--yes implies allow_load=True without prompting."""
-        from app.cli.commands.deploy import run_deploy
-        from app.cli.core.agent import GeneratedCode
+        from serveasy.cli.commands.deploy import run_deploy
+        from serveasy.cli.core.agent import GeneratedCode
 
         # Track whether input() was ever called
         input_called = {"called": False}
@@ -113,7 +113,7 @@ class TestDeployYesSkipsDeserializationPrompt:
 
         # Mock the pipeline to short-circuit after inspection
         monkeypatch.setattr(
-            "app.cli.commands.deploy.inspect_artifact",
+            "serveasy.cli.commands.deploy.inspect_artifact",
             lambda path, **kw: MagicMock(
                 framework="sklearn", class_name="Pipeline",
                 class_hierarchy=["TfidfVectorizer", "LogisticRegression"],
@@ -137,7 +137,7 @@ class TestDeployYesSkipsDeserializationPrompt:
 
     def test_yes_sets_allow_load_true(self, monkeypatch):
         """--yes + no explicit --allow-load still enables deserialization."""
-        from app.cli.commands.deploy import run_deploy
+        from serveasy.cli.commands.deploy import run_deploy
 
         captured_kwargs = {}
 
@@ -151,7 +151,7 @@ class TestDeployYesSkipsDeserializationPrompt:
                 raw_facts={}, extra={},
             )
 
-        monkeypatch.setattr("app.cli.commands.deploy.inspect_artifact", capture_inspect)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.inspect_artifact", capture_inspect)
 
         run_deploy(
             str(FIXTURE),
@@ -173,9 +173,9 @@ class TestDeployYesSkipsWriteConfirmation:
 
     def test_yes_writes_without_prompting(self, monkeypatch):
         """--yes auto-approves the write step — no input() call at the end."""
-        from app.cli.commands.deploy import run_deploy
-        from app.cli.core.agent import GeneratedCode
-        from app.cli.core.inspector import ArtifactMetadata
+        from serveasy.cli.commands.deploy import run_deploy
+        from serveasy.cli.core.agent import GeneratedCode
+        from serveasy.cli.core.inspector import ArtifactMetadata
 
         meta = ArtifactMetadata(
             framework="sklearn", class_name="Pipeline",
@@ -189,10 +189,10 @@ class TestDeployYesSkipsWriteConfirmation:
         good_predict = "def predict(self, x):\n    return int(self._model.predict([x])[0])"
         good_code = GeneratedCode(load_body=good_load, predict_body=good_predict, raw="")
 
-        monkeypatch.setattr("app.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
-        monkeypatch.setattr("app.cli.commands.deploy.generate", lambda m, d, **kw: good_code)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.generate", lambda m, d, **kw: good_code)
         monkeypatch.setattr(
-            "app.cli.commands.deploy.build_deployment_spec",
+            "serveasy.cli.commands.deploy.build_deployment_spec",
             lambda facts: MagicMock(deployment_readiness="ready"),
         )
 
@@ -201,7 +201,7 @@ class TestDeployYesSkipsWriteConfirmation:
         def fake_write(*a, **kw):
             write_called["called"] = True
 
-        monkeypatch.setattr("app.cli.core.writer.write_deployment", fake_write)
+        monkeypatch.setattr("serveasy.cli.core.writer.write_deployment", fake_write)
 
         # Must NOT call input() at all
         input_called = {"called": False}
@@ -229,10 +229,10 @@ class TestDeployYesSkipsInterpreterQuestions:
 
     def test_yes_passes_interactive_false_to_interpret(self, monkeypatch):
         """--yes causes interpret() to be called with interactive=False."""
-        from app.cli.commands.deploy import run_deploy
-        from app.cli.core.agent import GeneratedCode
-        from app.cli.core.inspector import ArtifactMetadata
-        from app.cli.core.interpreter import InterpretationResult
+        from serveasy.cli.commands.deploy import run_deploy
+        from serveasy.cli.core.agent import GeneratedCode
+        from serveasy.cli.core.inspector import ArtifactMetadata
+        from serveasy.cli.core.interpreter import InterpretationResult
 
         meta = ArtifactMetadata(
             framework="sklearn", class_name="Pipeline",
@@ -246,10 +246,10 @@ class TestDeployYesSkipsInterpreterQuestions:
         good_predict = "def predict(self, x):\n    return int(self._model.predict([x])[0])"
         good_code = GeneratedCode(load_body=good_load, predict_body=good_predict, raw="")
 
-        monkeypatch.setattr("app.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
-        monkeypatch.setattr("app.cli.commands.deploy.generate", lambda m, d, **kw: good_code)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.generate", lambda m, d, **kw: good_code)
         monkeypatch.setattr(
-            "app.cli.commands.deploy.build_deployment_spec",
+            "serveasy.cli.commands.deploy.build_deployment_spec",
             lambda facts: MagicMock(deployment_readiness="needs_interpretation"),
         )
 
@@ -265,9 +265,9 @@ class TestDeployYesSkipsInterpreterQuestions:
                 options=None, suggested_answer=None,
             )
 
-        monkeypatch.setattr("app.cli.commands.deploy.interpret", fake_interpret)
-        monkeypatch.setattr("app.cli.commands.deploy.apply_interpretation", lambda m, r: m)
-        monkeypatch.setattr("app.cli.core.writer.write_deployment", lambda *a, **kw: None)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.interpret", fake_interpret)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.apply_interpretation", lambda m, r: m)
+        monkeypatch.setattr("serveasy.cli.core.writer.write_deployment", lambda *a, **kw: None)
 
         run_deploy(
             str(FIXTURE),
@@ -289,14 +289,14 @@ class TestFixYesSkipsSampleInputPrompt:
 
     def test_fix_yes_with_sample_input_skips_prompt(self, tmp_path, monkeypatch):
         """fix --yes --sample-input X skips the input() prompt."""
-        from app.cli.commands.fix import run_fix
+        from serveasy.cli.commands.fix import run_fix
 
         definition = tmp_path / "definition.py"
         definition.write_text("class _GeneratedModel:\n    pass\n")
 
         # Make validate_pipeline succeed immediately
         monkeypatch.setattr(
-            "app.cli.commands.fix.validate_pipeline",
+            "serveasy.cli.commands.fix.validate_pipeline",
             lambda src, inp, tmp: type("R", (), {"success": True, "output": 1, "error": None})(),
         )
 
@@ -309,7 +309,7 @@ class TestFixYesSkipsSampleInputPrompt:
 
     def test_fix_yes_without_sample_input_errors(self, tmp_path, monkeypatch):
         """fix --yes without --sample-input exits with error (no interactive fallback)."""
-        from app.cli.commands.fix import run_fix
+        from serveasy.cli.commands.fix import run_fix
 
         definition = tmp_path / "definition.py"
         definition.write_text("class _GeneratedModel:\n    pass\n")
@@ -328,15 +328,15 @@ class TestFixYesSkipsWriteConfirmation:
 
     def test_fix_yes_auto_writes(self, tmp_path, monkeypatch):
         """fix --yes writes the fixed definition without prompting."""
-        from app.cli.commands.fix import run_fix
-        from app.cli.core.agent import GeneratedCode
+        from serveasy.cli.commands.fix import run_fix
+        from serveasy.cli.core.agent import GeneratedCode
 
         good_load = f"def load(self) -> None:\n    import joblib\n    self._model = joblib.load(r'{FIXTURE}')"
         good_predict = "def predict(self, x):\n    return int(self._model.predict([x])[0])"
 
         # Write a broken definition
-        from app.cli.core.inspector import ArtifactMetadata
-        from app.cli.core.validator import build_definition_source
+        from serveasy.cli.core.inspector import ArtifactMetadata
+        from serveasy.cli.core.validator import build_definition_source
 
         bad_load = "def load(self) -> None:\n    raise RuntimeError('broken')"
         meta = ArtifactMetadata(
@@ -351,7 +351,7 @@ class TestFixYesSkipsWriteConfirmation:
         definition.write_text(broken_source)
 
         good_code = GeneratedCode(load_body=good_load, predict_body=good_predict, raw="")
-        monkeypatch.setattr("app.cli.commands.fix.llm_fix", lambda src, err, **kw: good_code)
+        monkeypatch.setattr("serveasy.cli.commands.fix.llm_fix", lambda src, err, **kw: good_code)
 
         call_count = {"n": 0}
 
@@ -361,7 +361,7 @@ class TestFixYesSkipsWriteConfirmation:
                 return type("R", (), {"success": False, "output": None, "error": "RuntimeError: broken"})()
             return type("R", (), {"success": True, "output": 1, "error": None})()
 
-        monkeypatch.setattr("app.cli.commands.fix.validate_pipeline", fake_validate)
+        monkeypatch.setattr("serveasy.cli.commands.fix.validate_pipeline", fake_validate)
 
         # input() must NOT be called
         monkeypatch.setattr("builtins.input", lambda _: (_ for _ in ()).throw(
@@ -385,14 +385,14 @@ class TestMainWiresYesFlag:
 
     def test_main_passes_yes_to_deploy(self, monkeypatch):
         """main() passes yes=True to run_deploy when --yes is set."""
-        from app.cli.__main__ import main
+        from serveasy.cli.__main__ import main
 
         captured = {}
 
         def fake_run_deploy(**kwargs):
             captured.update(kwargs)
 
-        monkeypatch.setattr("app.cli.commands.deploy.run_deploy", fake_run_deploy)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.run_deploy", fake_run_deploy)
         monkeypatch.setattr(
             sys, "argv",
             ["serveasy", "deploy", str(FIXTURE),
@@ -407,14 +407,14 @@ class TestMainWiresYesFlag:
 
     def test_main_passes_yes_to_fix(self, monkeypatch):
         """main() passes yes=True to run_fix when --yes is set."""
-        from app.cli.__main__ import main
+        from serveasy.cli.__main__ import main
 
         captured = {}
 
         def fake_run_fix(**kwargs):
             captured.update(kwargs)
 
-        monkeypatch.setattr("app.cli.commands.fix.run_fix", fake_run_fix)
+        monkeypatch.setattr("serveasy.cli.commands.fix.run_fix", fake_run_fix)
         monkeypatch.setattr(
             sys, "argv",
             ["serveasy", "fix", "models/sentiment/v1/",
@@ -427,14 +427,14 @@ class TestMainWiresYesFlag:
 
     def test_main_defaults_yes_false_deploy(self, monkeypatch):
         """Without --yes, main() passes yes=False to run_deploy."""
-        from app.cli.__main__ import main
+        from serveasy.cli.__main__ import main
 
         captured = {}
 
         def fake_run_deploy(**kwargs):
             captured.update(kwargs)
 
-        monkeypatch.setattr("app.cli.commands.deploy.run_deploy", fake_run_deploy)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.run_deploy", fake_run_deploy)
         monkeypatch.setattr(
             sys, "argv",
             ["serveasy", "deploy", str(FIXTURE),
@@ -458,11 +458,11 @@ class TestBackwardCompatibility:
 
     def test_deploy_still_prompts_without_yes(self, monkeypatch):
         """Without --yes in a TTY, deploy still prompts for deserialization."""
-        from app.cli.commands.deploy import run_deploy
+        from serveasy.cli.commands.deploy import run_deploy
 
-        monkeypatch.setattr("app.cli.commands.deploy._is_interactive", lambda: True)
+        monkeypatch.setattr("serveasy.cli.commands.deploy._is_interactive", lambda: True)
         monkeypatch.setattr(
-            "app.cli.commands.deploy.inspect_artifact",
+            "serveasy.cli.commands.deploy.inspect_artifact",
             lambda p, **kw: MagicMock(
                 framework="sklearn", class_name="Pipeline",
                 class_hierarchy=[], input_hint="text", output_hint="int",
@@ -491,14 +491,14 @@ class TestBackwardCompatibility:
 
     def test_fix_still_prompts_for_sample_input_without_yes(self, tmp_path, monkeypatch):
         """Without --yes in a TTY, fix prompts for sample_input if not provided."""
-        from app.cli.commands.fix import run_fix
+        from serveasy.cli.commands.fix import run_fix
 
         definition = tmp_path / "definition.py"
         definition.write_text("class _GeneratedModel:\n    pass\n")
 
-        monkeypatch.setattr("app.cli.commands.fix._is_interactive", lambda: True)
+        monkeypatch.setattr("serveasy.cli.commands.fix._is_interactive", lambda: True)
         monkeypatch.setattr(
-            "app.cli.commands.fix.validate_pipeline",
+            "serveasy.cli.commands.fix.validate_pipeline",
             lambda src, inp, tmp: type("R", (), {"success": True, "output": 1, "error": None})(),
         )
 
@@ -525,7 +525,7 @@ class TestCollectAnswersYes:
 
     def test_collect_answers_yes_all_provided(self):
         """With all fields + yes=True, returns answers immediately (no prompts)."""
-        from app.cli.core.prompts import collect_answers
+        from serveasy.cli.core.prompts import collect_answers
 
         result = collect_answers(
             str(FIXTURE),
@@ -538,7 +538,7 @@ class TestCollectAnswersYes:
 
     def test_collect_answers_yes_missing_fields_exits(self):
         """With yes=True but missing core required fields (name/version/device/routing), exits with error."""
-        from app.cli.core.prompts import collect_answers
+        from serveasy.cli.core.prompts import collect_answers
 
         with pytest.raises(SystemExit):
             collect_answers(
@@ -559,10 +559,10 @@ class TestYesUsesSuggestedSampleInput:
 
     def test_yes_uses_suggested_sample_from_interpretation(self, monkeypatch):
         """--yes with missing --sample-input uses suggested_sample_input from interpretation."""
-        from app.cli.commands.deploy import run_deploy
-        from app.cli.core.agent import GeneratedCode
-        from app.cli.core.inspector import ArtifactMetadata
-        from app.cli.core.interpreter import InterpretationResult
+        from serveasy.cli.commands.deploy import run_deploy
+        from serveasy.cli.core.agent import GeneratedCode
+        from serveasy.cli.core.inspector import ArtifactMetadata
+        from serveasy.cli.core.interpreter import InterpretationResult
 
         meta = ArtifactMetadata(
             framework="sklearn", class_name="Pipeline",
@@ -576,10 +576,10 @@ class TestYesUsesSuggestedSampleInput:
         good_predict = "def predict(self, x):\n    return int(self._model.predict([x])[0])"
         good_code = GeneratedCode(load_body=good_load, predict_body=good_predict, raw="")
 
-        monkeypatch.setattr("app.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
-        monkeypatch.setattr("app.cli.commands.deploy.generate", lambda m, d, **kw: good_code)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.generate", lambda m, d, **kw: good_code)
         monkeypatch.setattr(
-            "app.cli.commands.deploy.build_deployment_spec",
+            "serveasy.cli.commands.deploy.build_deployment_spec",
             lambda facts: MagicMock(deployment_readiness="needs_interpretation"),
         )
 
@@ -590,9 +590,9 @@ class TestYesUsesSuggestedSampleInput:
             question=None, question_field=None,
             options=None, suggested_answer=None,
         )
-        monkeypatch.setattr("app.cli.commands.deploy.interpret", lambda m, s, **kw: interp)
-        monkeypatch.setattr("app.cli.commands.deploy.apply_interpretation", lambda m, r: m)
-        monkeypatch.setattr("app.cli.core.writer.write_deployment", lambda *a, **kw: None)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.interpret", lambda m, s, **kw: interp)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.apply_interpretation", lambda m, r: m)
+        monkeypatch.setattr("serveasy.cli.core.writer.write_deployment", lambda *a, **kw: None)
 
         # Pass all required fields EXCEPT sample_input
         # With --yes, should use suggested_sample_input from interpretation

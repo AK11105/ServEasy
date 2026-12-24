@@ -32,7 +32,7 @@ api:
   image: serveasy:latest
   command:                        # ← from override, replaces base CMD
     - uvicorn
-    - app.adapters.http.app:app
+    - serveasy.adapters.http.app:app
     - --host
     - "0.0.0.0"
     - --port
@@ -44,7 +44,7 @@ api:
     ENV: development              # ← added by override
   volumes:
     - ./models:/app/models        # ← from base (bind-mount, so CLI-deployed models are visible in-container)
-    - ./app:/app/app              # ← added by override (source bind-mount)
+    - ./serveasy:/app/serveasy              # ← added by override (source bind-mount)
 ```
 
 **To run without the override** (production-like, no hot-reload, no source bind-mount):

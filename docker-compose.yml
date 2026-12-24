@@ -61,7 +61,7 @@ services:
 
   worker:
     image: serveasy:latest
-    command: ["arq", "app.infra.queue.worker.WorkerSettings"]
+    command: ["arq", "serveasy.infra.queue.worker.WorkerSettings"]
     env_file: .env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-serveasy}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-serveasy}

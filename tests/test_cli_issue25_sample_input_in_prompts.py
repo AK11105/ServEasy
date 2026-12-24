@@ -18,7 +18,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.cli.core.inspector import ArtifactMetadata, FieldValue
+from serveasy.cli.core.inspector import ArtifactMetadata, FieldValue
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
 
@@ -76,7 +76,7 @@ class TestBuildUserPromptSampleInput:
 
     def test_includes_sample_input_string(self):
         """When sample_input is a string, prompt includes it with instruction."""
-        from app.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.agent import _build_user_prompt
 
         meta = _make_meta()
         prompt = _build_user_prompt(meta, "models/sentiment/v1/sentiment.pkl", sample_input="this movie was great")
@@ -86,7 +86,7 @@ class TestBuildUserPromptSampleInput:
 
     def test_includes_sample_input_json_list(self):
         """When sample_input is a JSON list string, prompt includes it."""
-        from app.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.agent import _build_user_prompt
 
         meta = _make_meta()
         prompt = _build_user_prompt(meta, "models/iris/v1/iris.pkl", sample_input="[1.2, 0.4, 3.1, 0.8]")
@@ -95,7 +95,7 @@ class TestBuildUserPromptSampleInput:
 
     def test_includes_sample_input_json_dict(self):
         """When sample_input is a JSON dict string, prompt includes it."""
-        from app.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.agent import _build_user_prompt
 
         meta = _make_meta()
         prompt = _build_user_prompt(
@@ -107,7 +107,7 @@ class TestBuildUserPromptSampleInput:
 
     def test_none_sample_input_excluded(self):
         """When sample_input is None, no sample input section in prompt."""
-        from app.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.agent import _build_user_prompt
 
         meta = _make_meta()
         prompt = _build_user_prompt(meta, "models/sentiment/v1/sentiment.pkl", sample_input=None)
@@ -121,7 +121,7 @@ class TestBuildUserPromptSampleInput:
 
     def test_empty_string_sample_input_excluded(self):
         """When sample_input is empty string, no sample input section."""
-        from app.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.agent import _build_user_prompt
 
         meta = _make_meta()
         prompt = _build_user_prompt(meta, "models/sentiment/v1/sentiment.pkl", sample_input="")
@@ -131,7 +131,7 @@ class TestBuildUserPromptSampleInput:
 
     def test_sample_input_instruction_mentions_predict(self):
         """The sample_input section must instruct the LLM about predict()."""
-        from app.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.agent import _build_user_prompt
 
         meta = _make_meta()
         prompt = _build_user_prompt(meta, "models/sentiment/v1/sentiment.pkl", sample_input="test data")
@@ -141,7 +141,7 @@ class TestBuildUserPromptSampleInput:
 
     def test_backward_compat_no_sample_input_arg(self):
         """Calling _build_user_prompt without sample_input kwarg still works (default None)."""
-        from app.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.agent import _build_user_prompt
 
         meta = _make_meta()
         # This is the backward-compatible call — must not raise
@@ -164,11 +164,11 @@ class TestGenerateSampleInput:
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
 
-        with patch("app.cli.core.agent.Groq") as MockGroq:
+        with patch("serveasy.cli.core.agent.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_RESPONSE)
 
-            from app.cli.core.agent import generate
+            from serveasy.cli.core.agent import generate
 
             generate(meta, "models/sentiment/v1/sentiment.pkl", sample_input="this movie was great")
 
@@ -184,11 +184,11 @@ class TestGenerateSampleInput:
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
 
-        with patch("app.cli.core.agent.Groq") as MockGroq:
+        with patch("serveasy.cli.core.agent.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_RESPONSE)
 
-            from app.cli.core.agent import generate
+            from serveasy.cli.core.agent import generate
 
             # Must not raise — backward compat
             result = generate(meta, "models/sentiment/v1/sentiment.pkl")
@@ -201,11 +201,11 @@ class TestGenerateSampleInput:
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
 
-        with patch("app.cli.core.agent.Groq") as MockGroq:
+        with patch("serveasy.cli.core.agent.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_RESPONSE)
 
-            from app.cli.core.agent import generate
+            from serveasy.cli.core.agent import generate
 
             generate(meta, "models/sentiment/v1/sentiment.pkl", sample_input=None)
 
@@ -228,11 +228,11 @@ class TestFixSampleInput:
         """fix() includes sample_input in the user prompt to the LLM."""
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
 
-        with patch("app.cli.core.agent.Groq") as MockGroq:
+        with patch("serveasy.cli.core.agent.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_RESPONSE)
 
-            from app.cli.core.agent import fix
+            from serveasy.cli.core.agent import fix
 
             fix(
                 "def load(self):\n    raise RuntimeError('broken')\ndef predict(self, x):\n    pass",
@@ -251,11 +251,11 @@ class TestFixSampleInput:
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
 
-        with patch("app.cli.core.agent.Groq") as MockGroq:
+        with patch("serveasy.cli.core.agent.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_RESPONSE)
 
-            from app.cli.core.agent import fix
+            from serveasy.cli.core.agent import fix
 
             fix(
                 "def load(self):\n    raise RuntimeError('broken')\ndef predict(self, x):\n    pass",
@@ -276,11 +276,11 @@ class TestFixSampleInput:
         """fix() without sample_input still works (backward compat)."""
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
 
-        with patch("app.cli.core.agent.Groq") as MockGroq:
+        with patch("serveasy.cli.core.agent.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_RESPONSE)
 
-            from app.cli.core.agent import fix
+            from serveasy.cli.core.agent import fix
 
             # Must not raise — backward compat call with only required args
             result = fix(
@@ -295,11 +295,11 @@ class TestFixSampleInput:
         """fix(sample_input=None) — no sample input section in prompt."""
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
 
-        with patch("app.cli.core.agent.Groq") as MockGroq:
+        with patch("serveasy.cli.core.agent.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_RESPONSE)
 
-            from app.cli.core.agent import fix
+            from serveasy.cli.core.agent import fix
 
             fix(
                 "def load(self):\n    pass\ndef predict(self, x):\n    pass",
@@ -317,11 +317,11 @@ class TestFixSampleInput:
         """fix(meta=None) — no metadata section in prompt."""
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
 
-        with patch("app.cli.core.agent.Groq") as MockGroq:
+        with patch("serveasy.cli.core.agent.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_RESPONSE)
 
-            from app.cli.core.agent import fix
+            from serveasy.cli.core.agent import fix
 
             fix(
                 "def load(self):\n    pass\ndef predict(self, x):\n    pass",
@@ -350,9 +350,9 @@ class TestDeployPassesSampleInput:
         """run_deploy passes answers.sample_input to generate()."""
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
 
-        from app.cli.commands import deploy as deploy_mod
-        from app.cli.core import writer as writer_mod
-        from app.cli.core.agent import GeneratedCode
+        from serveasy.cli.commands import deploy as deploy_mod
+        from serveasy.cli.core import writer as writer_mod
+        from serveasy.cli.core.agent import GeneratedCode
 
         meta = _make_meta()
         captured_kwargs = {}
@@ -380,7 +380,7 @@ class TestDeployPassesSampleInput:
         artifact = tmp_path / "model.pkl"
         artifact.write_bytes(b"fake")
 
-        from app.cli.commands.deploy import run_deploy
+        from serveasy.cli.commands.deploy import run_deploy
 
         run_deploy(
             str(artifact),
@@ -399,10 +399,10 @@ class TestDeployPassesSampleInput:
         """_run_validation_loop passes sample_input to fix() on validation failure."""
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
 
-        from app.cli.commands import deploy as deploy_mod
-        from app.cli.commands.deploy import _run_validation_loop
-        from app.cli.core.agent import GeneratedCode
-        from app.cli.core.prompts import DeployAnswers
+        from serveasy.cli.commands import deploy as deploy_mod
+        from serveasy.cli.commands.deploy import _run_validation_loop
+        from serveasy.cli.core.agent import GeneratedCode
+        from serveasy.cli.core.prompts import DeployAnswers
 
         meta = _make_meta()
         answers = DeployAnswers(
@@ -456,9 +456,9 @@ class TestFixCommandPassesSampleInput:
 
     def test_run_fix_passes_sample_input_to_llm_fix(self, tmp_path, monkeypatch):
         """run_fix passes sample_input to the llm_fix function."""
-        from app.cli.commands import fix as fix_mod
-        from app.cli.commands.fix import run_fix
-        from app.cli.core.agent import GeneratedCode
+        from serveasy.cli.commands import fix as fix_mod
+        from serveasy.cli.commands.fix import run_fix
+        from serveasy.cli.core.agent import GeneratedCode
 
         # Write a definition file
         definition = tmp_path / "definition.py"
@@ -516,8 +516,8 @@ class TestInterpretationPromptSampleInput:
 
     def test_interpretation_prompt_includes_sample_input(self):
         """_build_interpretation_prompt includes sample_input when provided."""
-        from app.cli.core.interpreter import _build_interpretation_prompt
-        from app.cli.core.spec_builder import DeploymentSpecCandidate
+        from serveasy.cli.core.interpreter import _build_interpretation_prompt
+        from serveasy.cli.core.spec_builder import DeploymentSpecCandidate
 
         meta = _make_meta(raw_facts={"framework": "sklearn", "class_name": "Pipeline"})
         spec = MagicMock(spec=DeploymentSpecCandidate)
@@ -535,8 +535,8 @@ class TestInterpretationPromptSampleInput:
 
     def test_interpretation_prompt_excludes_when_none(self):
         """_build_interpretation_prompt excludes sample_input section when None."""
-        from app.cli.core.interpreter import _build_interpretation_prompt
-        from app.cli.core.spec_builder import DeploymentSpecCandidate
+        from serveasy.cli.core.interpreter import _build_interpretation_prompt
+        from serveasy.cli.core.spec_builder import DeploymentSpecCandidate
 
         meta = _make_meta(raw_facts={"framework": "sklearn", "class_name": "Pipeline"})
         spec = MagicMock(spec=DeploymentSpecCandidate)
@@ -562,7 +562,7 @@ class TestSampleInputEdgeCases:
 
     def test_sample_input_with_special_characters(self):
         """sample_input with quotes, newlines, etc. is included safely."""
-        from app.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.agent import _build_user_prompt
 
         meta = _make_meta()
         special_input = 'He said "hello"\nSecond line'
@@ -572,7 +572,7 @@ class TestSampleInputEdgeCases:
 
     def test_sample_input_very_long_truncation_not_required(self):
         """Long sample_input is included as-is (no silent truncation)."""
-        from app.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.agent import _build_user_prompt
 
         meta = _make_meta()
         long_input = "x" * 500
@@ -582,7 +582,7 @@ class TestSampleInputEdgeCases:
 
     def test_sample_input_numeric_string(self):
         """Numeric string sample_input is included correctly."""
-        from app.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.agent import _build_user_prompt
 
         meta = _make_meta()
         prompt = _build_user_prompt(meta, "models/test/v1/m.pkl", sample_input="42.5")
@@ -593,11 +593,11 @@ class TestSampleInputEdgeCases:
         """fix() with a complex JSON sample_input includes it in the prompt."""
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
 
-        with patch("app.cli.core.agent.Groq") as MockGroq:
+        with patch("serveasy.cli.core.agent.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_RESPONSE)
 
-            from app.cli.core.agent import fix
+            from serveasy.cli.core.agent import fix
 
             complex_input = json.dumps({"features": [1.0, 2.0, 3.0], "category": "A"})
 

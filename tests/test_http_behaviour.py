@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from app.adapters.http.app import app
+from serveasy.adapters.http.app import app
 
 DEV = {"X-API-Key": "dev-key"}
 ADMIN = {"X-API-Key": "admin-key"}
@@ -14,7 +14,7 @@ ADMIN = {"X-API-Key": "admin-key"}
 def client():
     # In-memory SQLite, no Redis: independent of whatever the developer's .env points at.
     import os
-    from app.adapters.http import deps
+    from serveasy.adapters.http import deps
     saved = {k: os.environ.get(k) for k in ("DATABASE_URL", "REDIS_URL", "SQLITE_DB_PATH")}
     os.environ.update({"DATABASE_URL": "", "REDIS_URL": "", "SQLITE_DB_PATH": ":memory:"})
     deps._job_store = None
@@ -31,8 +31,8 @@ def client():
 
 
 def test_missing_scope_is_403_not_500(client, monkeypatch):
-    from app.security import auth
-    from app.security.auth import Identity
+    from serveasy.security import auth
+    from serveasy.security.auth import Identity
     monkeypatch.setitem(auth.API_KEYS, "ro", Identity("ro", "t_ro", {"read_models"}))
     r = client.post("/predict", json={"model": "echo", "version": "v1", "data": 1}, headers={"X-API-Key": "ro"})
     assert r.status_code == 403
@@ -57,8 +57,8 @@ def test_unknown_job_is_404(client):
 
 
 def test_jobs_are_private_to_their_tenant(client, monkeypatch):
-    from app.security import auth
-    from app.security.auth import Identity
+    from serveasy.security import auth
+    from serveasy.security.auth import Identity
     monkeypatch.setitem(auth.API_KEYS, "other", Identity("other", "t_other", {"predict"}))
     job = client.post("/predict/async", json={"model": "echo", "version": "v1", "data": 1}, headers=DEV).json()["job_id"]
     assert client.get(f"/jobs/{job}", headers=DEV).status_code == 200
@@ -69,7 +69,7 @@ def test_jobs_are_private_to_their_tenant(client, monkeypatch):
 
 def test_sqlite_store_migrates_existing_db_without_losing_jobs(tmp_path):
     import sqlite3
-    from app.infra.jobs.sqlite_job_store import SQLiteJobStore
+    from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
     db = tmp_path / "jobs.db"
     c = sqlite3.connect(db)
     c.executescript("""

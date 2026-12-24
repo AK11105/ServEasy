@@ -296,7 +296,7 @@ curl http://localhost:8000/predict/async/<uuid> \
 
 ## 0️⃣ Preconditions (verify first)
 
-### Routing config (`app/config/routing.py`)
+### Routing config (`serveasy/config/routing.py`)
 
 Make sure you have something like this **exactly**:
 

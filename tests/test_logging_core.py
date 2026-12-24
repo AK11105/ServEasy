@@ -3,10 +3,10 @@ import logging
 
 import pytest
 
-from app.core import context
-from app.core.context import ContextFilter
-from app.core.logging import JSONFormatter, get_logger, setup_logging
-from app.infra.logs.sqlite_log_sink import (
+from serveasy.core import context
+from serveasy.core.context import ContextFilter
+from serveasy.core.logging import JSONFormatter, get_logger, setup_logging
+from serveasy.infra.logs.sqlite_log_sink import (
     SQLiteLogHandler,
     get_log_stats,
     purge_old_events,

@@ -39,7 +39,7 @@ desc: Find your error message or status code, and read the complete list of know
 
 <details data-q="500 timed out timeout sla slow event loop blocked slow requests"><summary>Requests are slow, or everything stalls while one model runs</summary>
 <p data-claim="exec.sync.blocks">Synchronous predictions block the event loop, so one slow call delays the rest in the same process. Move slow models to <a href="async.html">async jobs</a>, or run several server processes.</p>
-<p data-claim="exec.sla">There is no timeout unless you set one in <code>app/config/sla.py</code>.</p>
+<p data-claim="exec.sla">There is no timeout unless you set one in <code>serveasy/config/sla.py</code>.</p>
 <p data-claim="exec.timeout">When a timeout fires it returns <code>500</code> and the thread keeps running to the end.</p></details>
 
 <details data-q="500 executor device onnx triton custom executor attribute"><summary><code>500</code> on every request after I added an executor</summary>
@@ -60,15 +60,15 @@ desc: Find your error message or status code, and read the complete list of know
 <p data-claim="api.ready.503">Models are still loading. If it never clears, check the log for a model that is failing to build; models that fail are skipped by the check, so a persistent <code>503</code> usually points to a slow load rather than a broken one.</p></details>
 
 <details data-q="async job failed worker not running pending forever stuck"><summary>An async job stays <code>pending</code> forever</summary>
-<p data-claim="job.store">With <code>REDIS_URL</code> set, jobs wait in Redis for an arq worker. Start one: <code>arq app.infra.queue.worker.WorkerSettings</code>.</p>
+<p data-claim="job.store">With <code>REDIS_URL</code> set, jobs wait in Redis for an arq worker. Start one: <code>arq serveasy.infra.queue.worker.WorkerSettings</code>.</p>
 <p data-claim="job.reaper.startup">Jobs stuck in <code>running</code> longer than 10 minutes are marked <code>failed</code> at server startup (and by the worker's cron).</p></details>
 
 <details data-q="metrics empty async not counted queue depth grows"><summary>Metrics do not include my async jobs, or the queue depth only goes up</summary>
 <p data-claim="obs.metrics.syncOnly">Request, error and latency metrics cover synchronous requests only.</p>
 <p data-claim="obs.queue.leak">With Redis, <code>job_queue_depth</code> is raised by the API and lowered by the worker, so the scraped value only grows.</p></details>
 
-<details data-q="tracing opentelemetry import error startup fails otel"><summary>The server fails to start after I installed OpenTelemetry</summary>
-<p data-claim="obs.tracing.packages">Install all three packages together: <code>opentelemetry-sdk</code>, <code>opentelemetry-exporter-otlp-proto-grpc</code> and <code>opentelemetry-instrumentation-fastapi</code>. Installing only part of them can break startup.</p></details>
+<details data-q="tracing opentelemetry import error startup fails otel"><summary>Tracing does nothing, or spans are not exported</summary>
+<p data-claim="obs.tracing.packages">Install all three packages: <code>opentelemetry-sdk</code> (without it tracing stays off), <code>opentelemetry-exporter-otlp-proto-grpc</code> (without it nothing is exported) and <code>opentelemetry-instrumentation-fastapi</code> (without it there are no HTTP spans). A missing package never stops the server from starting.</p></details>
 
 <details data-q="cli deploy groq api key missing llm scaffold template"><summary><code>deploy</code> wrote a scaffold, or asks for a Groq key</summary>
 <p data-claim="cli.llm cli.templates">Deploy writes the code itself for scikit-learn, XGBoost, LightGBM, CatBoost, ONNX and sentence-transformers. For other frameworks (PyTorch, Transformers and so on) it writes a scaffold. To have an LLM fill it in, set <code>GROQ_API_KEY</code> and pass <code>--ai</code>; or write the <a href="serve-a-model.html#option-b-write-the-definition-yourself">definition by hand</a>.</p></details>

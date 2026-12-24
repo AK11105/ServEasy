@@ -834,8 +834,8 @@ Rules:
 
 | File | Change |
 |---|---|
-| `app/cli/core/inspector.py` | Replace monolithic script with layered extractors; always exit 0; add `FieldValue`, `DeploymentSpecCandidate`, `ExtractorRegistry`, `_derive_readiness`, `build_deployment_spec`; update `ArtifactMetadata` — remove `confidence`, add `inspection_confidence`, `interpretation_confidence`, `deployment_readiness`, `capabilities`, `safety`; add pickle safety gate; inspection cache |
-| `app/cli/core/agent.py` | Add `interpret()` taking `spec_candidate`; enrich `fix()` and `generate()` prompts with metadata + `sample_input`; change LLM trigger from `confidence < high` to `deployment_readiness != ready` |
-| `app/cli/core/prompts.py` | Add `framework_hint` and `allow_load` to `DeployAnswers`; clarifying question renderer |
-| `app/cli/commands/deploy.py` | Add `--framework`, `--yes`, `--allow-load`; insert spec builder + interpretation + clarify step between inspection and codegen; replace `sys.exit(1)` with graceful continuation |
-| `app/cli/__main__.py` | Expose `--framework`, `--yes`, `--allow-load` on CLI |
+| `serveasy/cli/core/inspector.py` | Replace monolithic script with layered extractors; always exit 0; add `FieldValue`, `DeploymentSpecCandidate`, `ExtractorRegistry`, `_derive_readiness`, `build_deployment_spec`; update `ArtifactMetadata` — remove `confidence`, add `inspection_confidence`, `interpretation_confidence`, `deployment_readiness`, `capabilities`, `safety`; add pickle safety gate; inspection cache |
+| `serveasy/cli/core/agent.py` | Add `interpret()` taking `spec_candidate`; enrich `fix()` and `generate()` prompts with metadata + `sample_input`; change LLM trigger from `confidence < high` to `deployment_readiness != ready` |
+| `serveasy/cli/core/prompts.py` | Add `framework_hint` and `allow_load` to `DeployAnswers`; clarifying question renderer |
+| `serveasy/cli/commands/deploy.py` | Add `--framework`, `--yes`, `--allow-load`; insert spec builder + interpretation + clarify step between inspection and codegen; replace `sys.exit(1)` with graceful continuation |
+| `serveasy/cli/__main__.py` | Expose `--framework`, `--yes`, `--allow-load` on CLI |

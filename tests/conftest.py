@@ -39,7 +39,7 @@ def pytest_configure(config):
 def reset_rate_limiters():
     """Clear in-process rate limiter state before each test to prevent cross-test bleed."""
     try:
-        from app.adapters.http.middleware.rate_limit import LIMITS
+        from serveasy.adapters.http.middleware.rate_limit import LIMITS
         for limiter in LIMITS.values():
             if hasattr(limiter, "_events"):
                 limiter._events.clear()

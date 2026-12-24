@@ -6,7 +6,7 @@ Bugs and fragilities identified in the CLI outside of the inspector. See `docs/a
 
 ## 1. `fix` command unusable in non-interactive / CI mode
 
-**File:** `app/cli/commands/fix.py`, `app/cli/__main__.py`
+**File:** `serveasy/cli/commands/fix.py`, `serveasy/cli/__main__.py`
 
 **The bug:**
 
@@ -48,7 +48,7 @@ def run_fix(model_dir: str, sample_input: str | None = None) -> None:
 
 ## 2. `_splice_methods` regex corrupts files with non-trivial class bodies
 
-**File:** `app/cli/commands/fix.py`
+**File:** `serveasy/cli/commands/fix.py`
 
 **The bug:**
 
@@ -109,7 +109,7 @@ This is exact, indentation-safe, and handles any class body structure.
 
 ## 3. `sample_input` is never parsed — numeric models always fail validation
 
-**File:** `app/cli/core/prompts.py`, `app/cli/commands/deploy.py`
+**File:** `serveasy/cli/core/prompts.py`, `serveasy/cli/commands/deploy.py`
 
 **The bug:**
 
@@ -137,7 +137,7 @@ Apply this in `deploy.py` and `fix.py` before passing `sample_input` to `validat
 
 ## 4. `_parse_methods` regex conflates both methods when no blank line separates them
 
-**File:** `app/cli/core/agent.py`
+**File:** `serveasy/cli/core/agent.py`
 
 **The bug:**
 
@@ -189,7 +189,7 @@ This is split-based rather than lookahead-based, handles any spacing between met
 
 ## 5. `write_scaffold` will crash when inspector fields are `None`
 
-**File:** `app/cli/core/writer.py`
+**File:** `serveasy/cli/core/writer.py`
 
 **The bug:**
 
@@ -227,7 +227,7 @@ def write_scaffold(meta, answers, artifact_path, ...):
 
 ## 6. Validation temp dir reused across retry attempts
 
-**File:** `app/cli/commands/deploy.py`
+**File:** `serveasy/cli/commands/deploy.py`
 
 **The bug:**
 

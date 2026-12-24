@@ -163,13 +163,13 @@ serveasy deploy ./model.pkl --name sentiment --version v1 \
 - `write_scaffold` with all `None` metadata fields produces valid Python
 
 ### Deliverables
-- Rewritten `app/cli/core/inspector.py` — layered extractors, always-exit-0 subprocess, `FieldValue` provenance dataclass, `ExtractorRegistry`, `DeploymentSpecCandidate`, `_derive_readiness`, `build_deployment_spec`; `ArtifactMetadata` with `inspection_confidence` + `interpretation_confidence` (no top-level `confidence`), `deployment_readiness`, `capabilities`, `safety`; pickle safety gate; inspection cache
-- Updated `app/cli/core/agent.py` — `interpret()` function taking `spec_candidate`, enriched `fix()` and `generate()` prompts with `sample_input` and metadata, LLM trigger changed to `deployment_readiness != ready`
-- Updated `app/cli/commands/deploy.py` — `--framework`, `--yes`, `--allow-load`, spec builder + interpretation step between inspection and codegen, fresh temp dir per retry
-- Updated `app/cli/commands/fix.py` — `--sample-input`, `--yes`, AST-based `_splice_methods`
-- Updated `app/cli/__main__.py` — new flags on both subcommands
-- Updated `app/cli/core/writer.py` — `None`-safe scaffold formatting
-- Updated `app/cli/core/prompts.py` — `sample_input` JSON parsing, `framework_hint` and `allow_load` in `DeployAnswers`
+- Rewritten `serveasy/cli/core/inspector.py` — layered extractors, always-exit-0 subprocess, `FieldValue` provenance dataclass, `ExtractorRegistry`, `DeploymentSpecCandidate`, `_derive_readiness`, `build_deployment_spec`; `ArtifactMetadata` with `inspection_confidence` + `interpretation_confidence` (no top-level `confidence`), `deployment_readiness`, `capabilities`, `safety`; pickle safety gate; inspection cache
+- Updated `serveasy/cli/core/agent.py` — `interpret()` function taking `spec_candidate`, enriched `fix()` and `generate()` prompts with `sample_input` and metadata, LLM trigger changed to `deployment_readiness != ready`
+- Updated `serveasy/cli/commands/deploy.py` — `--framework`, `--yes`, `--allow-load`, spec builder + interpretation step between inspection and codegen, fresh temp dir per retry
+- Updated `serveasy/cli/commands/fix.py` — `--sample-input`, `--yes`, AST-based `_splice_methods`
+- Updated `serveasy/cli/__main__.py` — new flags on both subcommands
+- Updated `serveasy/cli/core/writer.py` — `None`-safe scaffold formatting
+- Updated `serveasy/cli/core/prompts.py` — `sample_input` JSON parsing, `framework_hint` and `allow_load` in `DeployAnswers`
 - Two new test files
 
 ---
@@ -223,7 +223,7 @@ Plus `fastapi`, `uvicorn`, `serveasy` itself always included.
 
 `deployment.json` includes `sample_input` from `DeployAnswers` so downstream commands (`benchmark`, `snippets`, metadata API) can use it without requiring the user to re-specify it.
 
-Implementation: `app/cli/commands/package.py` + `app/cli/core/packager.py` + `app/cli/core/templates/Dockerfile.cpu.j2` + `app/cli/core/templates/Dockerfile.gpu.j2`.
+Implementation: `serveasy/cli/commands/package.py` + `serveasy/cli/core/packager.py` + `serveasy/cli/core/templates/Dockerfile.cpu.j2` + `serveasy/cli/core/templates/Dockerfile.gpu.j2`.
 
 ### 9.2 — Multi-platform export (Proposal Feature 1)
 
@@ -277,9 +277,9 @@ class BaseExporter(ABC):
     def export(self, model_dir: Path, output_dir: Path, deployment: dict) -> None: ...
 ```
 
-Templates live in `app/cli/core/templates/<target>/`.
+Templates live in `serveasy/cli/core/templates/<target>/`.
 
-Implementation: `app/cli/commands/export.py` + `app/cli/core/exporters/` (base + 4 target exporters).
+Implementation: `serveasy/cli/commands/export.py` + `serveasy/cli/core/exporters/` (base + 4 target exporters).
 
 Note: Replicate export is deferred — see "What We Are Not Building."
 
@@ -299,11 +299,11 @@ Note: Replicate export is deferred — see "What We Are Not Building."
 - fails with clear message when `deployment.json` is absent
 
 ### Deliverables
-- `app/cli/commands/package.py`
-- `app/cli/core/packager.py`
-- `app/cli/commands/export.py`
-- `app/cli/core/exporters/` (base + 4 target exporters: sagemaker, bentoml, ray, docker)
-- `app/cli/core/templates/` (Dockerfile templates + per-target service templates)
+- `serveasy/cli/commands/package.py`
+- `serveasy/cli/core/packager.py`
+- `serveasy/cli/commands/export.py`
+- `serveasy/cli/core/exporters/` (base + 4 target exporters: sagemaker, bentoml, ray, docker)
+- `serveasy/cli/core/templates/` (Dockerfile templates + per-target service templates)
 - Two new test files
 
 ---
@@ -376,7 +376,7 @@ console.log(await response.json());
 
 Templates are static with variable substitution. No LLM needed. `--host` defaults to `http://localhost:8000`.
 
-Implementation: `app/cli/commands/snippets.py` (~60 lines, three string templates).
+Implementation: `serveasy/cli/commands/snippets.py` (~60 lines, three string templates).
 
 ### 10.3 — Explain mode (Proposal Feature 7)
 
@@ -423,14 +423,14 @@ Required scope: `admin`
 Behaviour:
 1. Calls `registry.clear_cache()` — evicts all loaded pipelines from the LRU cache
 2. Re-runs `registry.warm_up()` — reloads all registered definitions from disk
-3. Re-reads `app/config/routing.py` — picks up any routing changes written by `serveasy deploy`
+3. Re-reads `serveasy/config/routing.py` — picks up any routing changes written by `serveasy deploy`
 4. Returns `{"reloaded_models": ["sentiment:v1", ...], "routing_updated": true, "duration_ms": 142}`
 
 `ModelRegistry.clear_cache()` evicts all entries from `self._cache` and resets the LRU order. `warm_up()` is already idempotent.
 
 Routing reload: `importlib.reload` on the routing config module, then call `routing_service.update_routes(new_routes)`. `RoutingService` needs an `update_routes()` method that replaces `self.routes` atomically.
 
-New route: `app/adapters/http/routes/admin.py` (extends the existing file which already has `reload_model` and `memory_status`).
+New route: `serveasy/adapters/http/routes/admin.py` (extends the existing file which already has `reload_model` and `memory_status`).
 
 ### 10.5 — `fix --dry-run`
 
@@ -444,9 +444,9 @@ The diff display already exists in `run_fix()` — this is purely a flag that sk
 
 ### Deliverables
 - Extended LLM interpretation response schema with `suggested_sample_input` (Phase 8 extension, no new file)
-- `app/cli/commands/snippets.py`
+- `serveasy/cli/commands/snippets.py`
 - `--explain` flag in `deploy.py` with `DeployTrace` dataclass
-- `app/adapters/http/routes/admin.py` extended with `/admin/reload`
+- `serveasy/adapters/http/routes/admin.py` extended with `/admin/reload`
 - `ModelRegistry.clear_cache()` method
 - `RoutingService.update_routes()` method
 - `--dry-run` flag on `fix` subcommand in `fix.py` and `__main__.py`
@@ -498,7 +498,7 @@ Cold start:   142ms (first request excluded from percentiles)
 
 Errors are counted but do not abort the run. Error rate is shown. If error rate > 10%, a warning is printed.
 
-Implementation: `app/cli/commands/benchmark.py` (~80 lines, pure httpx + statistics).
+Implementation: `serveasy/cli/commands/benchmark.py` (~80 lines, pure httpx + statistics).
 
 ### 11.2 — Registry metadata API (Proposal Feature 12)
 
@@ -535,7 +535,7 @@ Data sources, in priority order:
 
 Fields absent from `deployment.json` (i.e. `package` was not run) are returned as `null`. The endpoint does not fail if `deployment.json` is absent — it returns what it can.
 
-New route: `app/adapters/http/routes/models.py` extended with the new path.
+New route: `serveasy/adapters/http/routes/models.py` extended with the new path.
 
 ### 11.3 — Artifact fingerprinting + generation cache (Proposal Feature 8)
 
@@ -566,12 +566,12 @@ On deploy, if a cache hit exists:
 
 Cache is never expired by time — artifacts are immutable. Invalidated only when `PROMPT_VERSION` changes (different key).
 
-Implementation: `app/cli/core/cache.py` (~60 lines). Integrated into `run_deploy()` between the interpretation step and the `generate()` call.
+Implementation: `serveasy/cli/core/cache.py` (~60 lines). Integrated into `run_deploy()` between the interpretation step and the `generate()` call.
 
 ### Deliverables
-- `app/cli/commands/benchmark.py`
-- Extended `app/adapters/http/routes/models.py` with metadata endpoint
-- `app/cli/core/cache.py` integrated into deploy flow
+- `serveasy/cli/commands/benchmark.py`
+- Extended `serveasy/adapters/http/routes/models.py` with metadata endpoint
+- `serveasy/cli/core/cache.py` integrated into deploy flow
 - Tests: benchmark output format and error handling, metadata endpoint with and without `deployment.json`, cache hit/miss/invalidation on prompt version bump
 
 ---
@@ -609,7 +609,7 @@ class BaseDeploymentAdapter(ABC):
 ```
 
 ```text
-app/cli/core/deployers/
+serveasy/cli/core/deployers/
 ├── base.py
 ├── local.py
 ├── docker.py
@@ -672,7 +672,7 @@ Recommendation logic uses:
 - `capabilities` — GPU targets only when capabilities suggest it
 - `inspection_mode` — `metadata`-only artifacts (>1 GB) should prefer managed GPU targets
 
-Implementation: `app/cli/core/recommender.py` (~80 lines, rule-based).
+Implementation: `serveasy/cli/core/recommender.py` (~80 lines, rule-based).
 
 ### 12.3 — Tests
 
@@ -690,9 +690,9 @@ Implementation: `app/cli/core/recommender.py` (~80 lines, rule-based).
 - framework=onnx gets onnxruntime-compatible targets ranked higher
 
 ### Deliverables
-- `app/cli/core/deployers/` (base + local, docker, modal, replicate adapters)
-- `app/cli/core/recommender.py`
-- Extended `app/cli/commands/deploy.py` with `--target` flag and recommendation display
+- `serveasy/cli/core/deployers/` (base + local, docker, modal, replicate adapters)
+- `serveasy/cli/core/recommender.py`
+- Extended `serveasy/cli/commands/deploy.py` with `--target` flag and recommendation display
 - Two new test files
 
 ---
@@ -720,7 +720,7 @@ class BaseExposureProvider(ABC):
 ```
 
 ```text
-app/cli/core/exposure/
+serveasy/cli/core/exposure/
 ├── base.py
 ├── ngrok.py
 ├── cloudflared.py
@@ -759,9 +759,9 @@ serveasy deploy model/ --mode public --provider ngrok
 - `expose` against a non-running model exits with a clear message
 
 ### Deliverables
-- `app/cli/core/exposure/` (base + ngrok, cloudflared, localtunnel providers)
-- Extended `app/cli/commands/deploy.py` with `--mode` and `--provider` flags
-- New `app/cli/commands/expose.py` command
+- `serveasy/cli/core/exposure/` (base + ngrok, cloudflared, localtunnel providers)
+- Extended `serveasy/cli/commands/deploy.py` with `--mode` and `--provider` flags
+- New `serveasy/cli/commands/expose.py` command
 - Test file
 
 ---

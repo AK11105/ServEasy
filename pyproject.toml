@@ -55,18 +55,19 @@ frameworks = [
 ]
 
 [project.scripts]
-serveasy = "app.cli.__main__:main"
-se = "app.cli.__main__:main"
+serveasy = "serveasy.cli.__main__:main"
+se = "serveasy.cli.__main__:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-addopts = "--cov=app --cov-report=term-missing --cov-fail-under=70"
+addopts = "--cov=serveasy --cov-report=term-missing --cov-fail-under=70"
 
 [tool.uv]
 package = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["app"]
+packages = ["serveasy"]
+exclude = ["**/instance/**", "**/*.db", "**/*.db-*"]
 
 [build-system]
 requires = ["hatchling"]

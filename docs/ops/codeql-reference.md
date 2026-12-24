@@ -33,7 +33,7 @@ The query suite used matters:
 The CLI `deploy` command takes `--name` and `--version` from the user and constructs a write path:
 
 ```python
-# app/cli/core/writer.py
+# serveasy/cli/core/writer.py
 dest = Path("models") / answers.name / answers.version / "definition.py"
 ```
 
@@ -54,7 +54,7 @@ If a user passes `--name ../../etc --version passwd`, this resolves outside the 
 The CLI inspector loads the artifact to introspect it:
 
 ```python
-# app/cli/core/inspector.py
+# serveasy/cli/core/inspector.py
 # runs a subprocess that imports and pickle-loads the artifact
 ```
 
@@ -76,7 +76,7 @@ The project already shows a warning (`_PICKLE_WARNING` in `deploy.py`) but the a
 
 **Where it could appear in this project:**
 
-The auth middleware (`app/adapters/http/middleware/auth.py`) handles raw API keys from request headers. The logging setup (`app/core/logging.py`) logs request context. If a future contributor adds a debug log line that includes `request.headers` or the raw key, it ships silently.
+The auth middleware (`serveasy/adapters/http/middleware/auth.py`) handles raw API keys from request headers. The logging setup (`serveasy/core/logging.py`) logs request context. If a future contributor adds a debug log line that includes `request.headers` or the raw key, it ships silently.
 
 **What CodeQL does:** Traces the flow from "secret source" (HTTP header named `X-API-Key`, env var named `*KEY*`, `*PASSWORD*`, `*SECRET*`) to log sinks.
 
@@ -91,7 +91,7 @@ The auth middleware (`app/adapters/http/middleware/auth.py`) handles raw API key
 The CLI inspector runs a subprocess to introspect the artifact:
 
 ```python
-# app/cli/core/inspector.py
+# serveasy/cli/core/inspector.py
 subprocess.run([python, "-c", inspect_script, artifact_path], ...)
 ```
 

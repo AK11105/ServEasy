@@ -10,7 +10,7 @@ desc: The architecture of ServEasy explained with interactive diagrams: layers, 
 <h2 id="the-big-picture">The big picture</h2>
 <p>The code is split into layers. Requests enter at the top; each layer only knows about the ones below it. Click a box.</p>
 {{scene:layers}}
-<p data-claim="arch.layering">The rule: nothing in <code>app/domain</code> or <code>app/services</code> imports the HTTP layer or FastAPI. That is why you can reuse the services and pipeline outside a web server.</p>
+<p data-claim="arch.layering">The rule: nothing in <code>serveasy/domain</code> or <code>serveasy/services</code> imports the HTTP layer or FastAPI. That is why you can reuse the services and pipeline outside a web server.</p>
 
 <h2 id="a-requests-journey">A request's journey</h2>
 <p>The same diagram as the home page. It is the single most useful picture of the server.</p>

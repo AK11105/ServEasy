@@ -22,31 +22,31 @@ import pytest
 
 class TestTimingSafeAuth:
     def test_authenticate_valid_key(self):
-        from app.security.auth import authenticate
+        from serveasy.security.auth import authenticate
         identity = authenticate("dev-key")
         assert identity is not None
         assert identity.tenant_id == "tenant_dev"
 
     def test_authenticate_rejects_prefix_of_valid_key(self):
-        from app.security.auth import authenticate
+        from serveasy.security.auth import authenticate
         assert authenticate("dev-ke") is None
 
     def test_authenticate_rejects_extension_of_valid_key(self):
-        from app.security.auth import authenticate
+        from serveasy.security.auth import authenticate
         assert authenticate("dev-key-extra") is None
 
     def test_authenticate_rejects_unknown_key(self):
-        from app.security.auth import authenticate
+        from serveasy.security.auth import authenticate
         assert authenticate("totally-unknown") is None
 
     def test_authenticate_rejects_empty_string(self):
-        from app.security.auth import authenticate
+        from serveasy.security.auth import authenticate
         assert authenticate("") is None
 
     def test_authenticate_uses_hmac_compare_digest(self):
         """Verify the implementation uses hmac.compare_digest, not plain dict lookup."""
         import inspect
-        import app.security.auth as auth_module
+        import serveasy.security.auth as auth_module
         source = inspect.getsource(auth_module.authenticate)
         assert "compare_digest" in source, (
             "authenticate() must use hmac.compare_digest for constant-time comparison"
@@ -59,11 +59,11 @@ class TestTimingSafeAuth:
 
 class TestReapStuck:
     def _make_store(self):
-        from app.infra.jobs.sqlite_job_store import SQLiteJobStore
+        from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
         return SQLiteJobStore(db_path=":memory:")
 
     def _make_service(self, store):
-        from app.services.job_service import JobService
+        from serveasy.services.job_service import JobService
         return JobService(store)
 
     def test_reap_stuck_marks_old_running_jobs_failed(self):
@@ -78,7 +78,7 @@ class TestReapStuck:
         assert count == 1
 
         job = asyncio.run(svc.get_job(job_id))
-        from app.domain.jobs.job_state import JobStatus
+        from serveasy.domain.jobs.job_state import JobStatus
         assert job.status == JobStatus.FAILED
         assert "reaped" in (job.error_message or "")
 
@@ -94,7 +94,7 @@ class TestReapStuck:
         assert count == 0
 
         job = asyncio.run(svc.get_job(job_id))
-        from app.domain.jobs.job_state import JobStatus
+        from serveasy.domain.jobs.job_state import JobStatus
         assert job.status == JobStatus.RUNNING
 
     def test_reap_stuck_does_not_affect_succeeded_jobs(self):
@@ -110,7 +110,7 @@ class TestReapStuck:
         assert count == 0
 
         job = asyncio.run(svc.get_job(job_id))
-        from app.domain.jobs.job_state import JobStatus
+        from serveasy.domain.jobs.job_state import JobStatus
         assert job.status == JobStatus.SUCCEEDED
 
 
@@ -120,7 +120,7 @@ class TestReapStuck:
 
 class TestConcurrentRegistry:
     def test_registry_concurrent_get_no_deadlock(self):
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
         registry = ModelRegistry()
         registry.warm_up()
         errors = []
@@ -150,7 +150,7 @@ class TestProductionGuard:
         import os
         env = {"ENV": "production", "API_KEYS": ""}
         with patch.dict(os.environ, env, clear=False):
-            import app.adapters.http.app as app_module
+            import serveasy.adapters.http.app as app_module
             with pytest.raises(RuntimeError, match="API_KEYS must be set in production"):
                 app_module.create_app()
 
@@ -158,5 +158,5 @@ class TestProductionGuard:
         import os
         env = {"ENV": "development", "API_KEYS": ""}
         with patch.dict(os.environ, env, clear=False):
-            import app.adapters.http.app as app_module
+            import serveasy.adapters.http.app as app_module
             app_module.create_app()

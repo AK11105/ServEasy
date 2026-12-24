@@ -11,12 +11,16 @@ wheels/
 
 # Persistent Storage
 *.db
-logs/
+/logs/
 .env
 
 /fixtures/
 tests/fixtures/
-models/
+# Deployed models live at the repo root only (serveasy/domain/models is source code)
+/models/
+/instance/
+*.db-shm
+*.db-wal
 .coverage
 
 # MkDocs generated site

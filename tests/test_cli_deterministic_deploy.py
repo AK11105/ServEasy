@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from app.cli.core.inspector import ArtifactMetadata, FieldValue
-from app.cli.core.templates import deterministic_code, suggest_sample_input
-from app.cli.core.validator import build_definition_source, validate_pipeline
+from serveasy.cli.core.inspector import ArtifactMetadata, FieldValue
+from serveasy.cli.core.templates import deterministic_code, suggest_sample_input
+from serveasy.cli.core.validator import build_definition_source, validate_pipeline
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
 
@@ -67,7 +67,7 @@ def test_suggested_sample_inputs():
 
 
 def test_yes_without_sample_input_deploys_sklearn_text_model_without_llm(monkeypatch, tmp_path):
-    from app.cli.commands.deploy import run_deploy
+    from serveasy.cli.commands.deploy import run_deploy
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     models = tmp_path / "models"
     monkeypatch.setenv("MODELS_DIR", str(models))
@@ -77,29 +77,29 @@ def test_yes_without_sample_input_deploys_sklearn_text_model_without_llm(monkeyp
 
 
 def test_declined_deserialization_writes_scaffold_and_never_loads_artifact(monkeypatch, tmp_path):
-    from app.cli.commands.deploy import run_deploy
+    from serveasy.cli.commands.deploy import run_deploy
     models = tmp_path / "models"
     monkeypatch.setenv("MODELS_DIR", str(models))
-    monkeypatch.setattr("app.cli.commands.deploy._is_interactive", lambda: False)
+    monkeypatch.setattr("serveasy.cli.commands.deploy._is_interactive", lambda: False)
     called = []
-    monkeypatch.setattr("app.cli.commands.deploy.validate_pipeline", lambda *a, **k: called.append(1))
+    monkeypatch.setattr("serveasy.cli.commands.deploy.validate_pipeline", lambda *a, **k: called.append(1))
     run_deploy(str(FIXTURE), name="s", version="v1", device="cpu", routing="static", sample_input="x")
     assert not called
     assert "NotImplementedError" in (models / "s" / "v1" / "definition.py").read_text()
 
 
 def test_no_template_and_no_ai_writes_scaffold(monkeypatch, tmp_path):
-    from app.cli.commands.deploy import run_deploy
+    from serveasy.cli.commands.deploy import run_deploy
     models = tmp_path / "models"
     monkeypatch.setenv("MODELS_DIR", str(models))
     meta = _meta("pytorch", ["Net"])
-    monkeypatch.setattr("app.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
+    monkeypatch.setattr("serveasy.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
     run_deploy(str(FIXTURE), name="m", version="v1", device="cpu", routing="static", sample_input="[1]", yes=True)
     assert "NotImplementedError" in (models / "m" / "v1" / "definition.py").read_text()
 
 
 def test_unrecognised_extension_pickle_is_not_loaded_without_allow_load(tmp_path):
-    from app.cli.core.inspector import inspect_artifact
+    from serveasy.cli.core.inspector import inspect_artifact
     marker = tmp_path / "MARKER"
     import pickle
 

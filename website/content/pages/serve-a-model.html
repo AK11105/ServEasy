@@ -38,10 +38,10 @@ desc: Two ways to put your own trained model behind the API: let the CLI generat
 <ol class="steps">
 <li><h3>Create the file</h3>
 <p>Path: <code>models/doubler/v1/definition.py</code></p>
-<pre><code>from app.domain.models.base import BaseModel
-from app.domain.pipelines.base import InferencePipeline
-from app.domain.processing.pre import IdentityPreprocessor
-from app.domain.processing.post import IdentityPostprocessor
+<pre><code>from serveasy.domain.models.base import BaseModel
+from serveasy.domain.pipelines.base import InferencePipeline
+from serveasy.domain.processing.pre import IdentityPreprocessor
+from serveasy.domain.processing.post import IdentityPostprocessor
 
 MODEL_NAME = "doubler"
 MODEL_VERSION = "v1"
@@ -70,8 +70,8 @@ def build_pipeline() -&gt; InferencePipeline:
 
 <h3 id="the-optional-parts">The optional parts</h3>
 <p>Swap the identity stages for your own when the raw JSON is not what the model wants. See <a href="how-it-works.html#the-inference-pipeline">the pipeline</a> for what each stage sees.</p>
-<pre><code>from app.domain.processing.pre import BasePreprocessor
-from app.domain.validation.base import BaseValidator, ValidationError
+<pre><code>from serveasy.domain.processing.pre import BasePreprocessor
+from serveasy.domain.validation.base import BaseValidator, ValidationError
 
 class ToFloats(BasePreprocessor):          # define in your definition.py
     def transform(self, raw_input):

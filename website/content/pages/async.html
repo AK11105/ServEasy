@@ -55,7 +55,7 @@ desc: Submit a prediction as a background job and poll for the result. How the q
 <tr data-claim="infra.redis.required"><td>If Redis is down</td><td>n/a</td><td>The server refuses to start</td></tr>
 </tbody></table></div>
 <p data-claim="worker.cmd">Start a worker with:</p>
-<pre><code>arq app.infra.queue.worker.WorkerSettings</code></pre>
+<pre><code>arq serveasy.infra.queue.worker.WorkerSettings</code></pre>
 <p data-claim="worker.refresh">Before each job the worker checks the model's <code>definition.py</code> and reloads it if it changed, so a redeployed model needs no worker restart.</p>
 
 <h2 id="stuck-jobs">Stuck jobs</h2>

@@ -12,10 +12,10 @@ RUN useradd -m -u 1000 appuser && \
 
 WORKDIR /app
 COPY --from=builder /app/.venv .venv
-COPY app/ app/
+COPY serveasy/ serveasy/
 
 # Directory for user-deployed model artifacts (mount as a volume in production)
-RUN mkdir -p /app/models /app/app/instance && chown -R appuser:appuser /app/models /app/app/instance
+RUN mkdir -p /app/models /app/instance && chown -R appuser:appuser /app/models /app/instance
 
 USER appuser
 ENV PATH="/app/.venv/bin:$PATH" \
@@ -27,4 +27,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
     CMD curl -f http://localhost:8000/health || exit 1
 
-CMD ["uvicorn", "app.adapters.http.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["uvicorn", "serveasy.adapters.http.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

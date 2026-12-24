@@ -55,4 +55,4 @@ serveasy logs --purge --older-than 7d --yes</code></pre>
 <p data-claim="obs.tracing">OpenTelemetry traces are exported over OTLP/gRPC only when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> is set. Spans cover synchronous single predictions; batch and async work has none.</p>
 <pre><code>pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-grpc opentelemetry-instrumentation-fastapi
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317</code></pre>
-<p data-claim="obs.tracing.packages">Install all three packages together. The code imports the SDK, the OTLP gRPC exporter and the FastAPI instrumentation.</p>
+<p data-claim="obs.tracing.packages">Install all three packages. The code imports the SDK, the OTLP gRPC exporter and the FastAPI instrumentation, and skips whichever is missing instead of failing.</p>

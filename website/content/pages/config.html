@@ -15,7 +15,7 @@ desc: Every environment variable, config file, API key scope, executor and stora
 <tr><td><code>ENV</code></td><td>unset</td><td><code>production</code> demands <code>API_KEYS</code> and switches off the SQLite log store</td></tr>
 <tr><td><code>DATABASE_URL</code></td><td>unset (SQLite)</td><td>A Postgres DSN turns on the Postgres job store</td></tr>
 <tr><td><code>REDIS_URL</code></td><td>unset (in-process)</td><td>Turns on the arq queue and shared rate limits</td></tr>
-<tr><td><code>SQLITE_DB_PATH</code></td><td><code>app/instance/jobs.db</code></td><td>SQLite job store location (the API server only)</td></tr>
+<tr><td><code>SQLITE_DB_PATH</code></td><td><code>serveasy/instance/jobs.db</code></td><td>SQLite job store location (the API server only)</td></tr>
 <tr><td><code>CPU_EXECUTOR_WORKERS</code></td><td><code>8</code></td><td>Threads in the <code>cpu</code> pool</td></tr>
 <tr><td><code>GPU_EXECUTOR_WORKERS</code></td><td><code>2</code></td><td>Threads in the <code>gpu</code> pool</td></tr>
 <tr><td><code>LOG_LEVEL</code></td><td><code>INFO</code></td><td>Log verbosity</td></tr>
@@ -62,12 +62,12 @@ desc: Every environment variable, config file, API key scope, executor and stora
 <p data-claim="auth.prodguard">With <code>ENV=production</code> and no <code>API_KEYS</code>, startup fails with <code>API_KEYS must be set in production</code>.</p>
 
 <h2 id="execution-and-timeouts">Execution and timeouts</h2>
-<p>Two files under <code>app/config/</code>, both read at startup.</p>
-<pre><code># app/config/execution.py
+<p>Two files under <code>serveasy/config/</code>, both read at startup.</p>
+<pre><code># serveasy/config/execution.py
 EXECUTION_POLICY = {"echo:v1": "gpu", "echo:v2": "cpu"}
 DEFAULT_EXECUTOR = "cpu"
 
-# app/config/sla.py
+# serveasy/config/sla.py
 SLA_TIMEOUTS = {}                 # e.g. {"heavy_model:v1": 30.0}
 DEFAULT_TIMEOUT_S = None</code></pre>
 <ul>
@@ -81,18 +81,18 @@ DEFAULT_TIMEOUT_S = None</code></pre>
 <p data-claim="exec.custom.500 exec.nodevice">Executors need a <code>device</code> attribute. <code>OnnxExecutor</code> and <code>TritonExecutor</code> lack one, and so does any custom executor that does not set it, so a synchronous request routed to them fails with <code>500</code>. Set it yourself:</p>
 <pre><code>executor = OnnxExecutor(max_workers=4)
 executor.device = "onnx"          # required
-# register it in app/adapters/http/deps.py get_execution_policy(), then
+# register it in serveasy/adapters/http/deps.py get_execution_policy(), then
 # reference "onnx" in EXECUTION_POLICY</code></pre>
 <p data-claim="exec.triton.local"><code>TritonExecutor</code> keeps its URL but never uses it: it runs your function in a local thread pool and sends nothing to Triton. To use Triton, call its client from your model's <code>predict()</code>.</p>
 
 <h2 id="routing-rules">Routing rules</h2>
-<p>See <a href="traffic.html">Route traffic</a>. <span data-claim="route.defaults route.live">Built-in rules are the <code>ROUTES</code> dictionary in <code>app/config/routing.py</code>. Rules written by <code>serveasy deploy</code> live in <code>routes.json</code> beside the models, override the built-ins, and take effect without a restart.</span></p>
+<p>See <a href="traffic.html">Route traffic</a>. <span data-claim="route.defaults route.live">Built-in rules are the <code>ROUTES</code> dictionary in <code>serveasy/config/routing.py</code>. Rules written by <code>serveasy deploy</code> live in <code>routes.json</code> beside the models, override the built-ins, and take effect without a restart.</span></p>
 
 <h2 id="storage">Storage</h2>
 <div class="tablewrap" data-claim="job.store"><table>
 <thead><tr><th><code>DATABASE_URL</code></th><th>Job store</th></tr></thead>
 <tbody>
-<tr><td>unset</td><td>SQLite (<code>app/instance/jobs.db</code>)</td></tr>
+<tr><td>unset</td><td>SQLite (<code>serveasy/instance/jobs.db</code>)</td></tr>
 <tr><td>set</td><td>Postgres through asyncpg</td></tr>
 </tbody></table></div>
 <p data-claim="infra.loaders">Artifact loaders (<code>LocalModelLoader</code>, <code>S3ModelLoader</code>) exist as helpers for your own <code>build_pipeline()</code> to call. The server never picks one for you, and the CLI uses neither.</p>

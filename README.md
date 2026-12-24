@@ -53,7 +53,7 @@ git clone https://github.com/AK11105/ServEasy.git
 cd ServEasy
 uv sync          # or: pip install -e .
 
-uv run uvicorn app.adapters.http.app:app --reload
+uv run serveasy serve
 
 curl -X POST http://localhost:8000/predict \
   -H "X-API-Key: dev-key" \

@@ -26,7 +26,8 @@ pip install -e .</code></pre></div>
 </li>
 <li>
 <h3>Start the server</h3>
-<pre><code>uv run uvicorn app.adapters.http.app:app --reload</code></pre>
+<pre><code>uv run serveasy serve</code></pre>
+<p data-claim="cli.serve"><code>serveasy serve</code> binds <code>127.0.0.1:8000</code> by default and reads models from <code>./models</code> (or <code>--models-dir</code>, or <code>MODELS_DIR</code>). Add <code>--host 0.0.0.0</code> to expose it and <code>--reload</code> while developing.</p>
 <p data-claim="job.store">With no <code>DATABASE_URL</code> or <code>REDIS_URL</code> set, jobs are stored in SQLite and async work runs inside the server process.</p>
 <p>Check it is alive, in a second terminal:</p>
 <pre><code>curl http://localhost:8000/health</code></pre>

@@ -29,8 +29,8 @@ def _now():
 
 
 def _make_job(job_id=None, model="echo", version="v1", payload="x", status=None):
-    from app.domain.jobs.job import Job
-    from app.domain.jobs.job_state import JobStatus
+    from serveasy.domain.jobs.job import Job
+    from serveasy.domain.jobs.job_state import JobStatus
     return Job(
         id=job_id or uuid4(),
         model_name=model,
@@ -48,16 +48,16 @@ def _make_job(job_id=None, model="echo", version="v1", payload="x", status=None)
 
 @pytest.fixture()
 def app_client():
-    from app.infra.jobs.sqlite_job_store import SQLiteJobStore
-    from app.services.job_service import JobService
-    from app.domain.registry.registry import ModelRegistry
-    from app.services.async_inference_service import AsyncInferenceService
-    from app.services.prediction_service import PredictionService
-    from app.services.routing_service import RoutingService
-    from app.execution.execution_policy import ExecutionPolicy
-    from app.execution.executor import InferenceExecutor
-    from app.adapters.http import deps
-    from app.adapters.http.app import create_app
+    from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
+    from serveasy.services.job_service import JobService
+    from serveasy.domain.registry.registry import ModelRegistry
+    from serveasy.services.async_inference_service import AsyncInferenceService
+    from serveasy.services.prediction_service import PredictionService
+    from serveasy.services.routing_service import RoutingService
+    from serveasy.execution.execution_policy import ExecutionPolicy
+    from serveasy.execution.executor import InferenceExecutor
+    from serveasy.adapters.http import deps
+    from serveasy.adapters.http.app import create_app
 
     real_registry = ModelRegistry()
     job_service = JobService(SQLiteJobStore(db_path=":memory:"))
@@ -83,7 +83,7 @@ def app_client():
     app.dependency_overrides[deps.get_async_service] = lambda: async_service
 
     # Pre-populate the module-level job store so lifespan skips re-initializing
-    # it (which would try to create app/instance/jobs.db on disk).
+    # it (which would try to create serveasy/instance/jobs.db on disk).
     # Also clear REDIS_URL so lifespan doesn't waste time on Redis retries.
     deps._job_store = job_service._store
     try:
@@ -109,7 +109,7 @@ class TestPostgresJobStoreContract:
 
     def _make_store(self):
         """Build a PostgresJobStore with a fully mocked asyncpg pool."""
-        from app.infra.jobs.postgres_job_store import PostgresJobStore
+        from serveasy.infra.jobs.postgres_job_store import PostgresJobStore
 
         mock_conn = AsyncMock()
         mock_conn.execute = AsyncMock(return_value="UPDATE 1")
@@ -146,7 +146,7 @@ class TestPostgresJobStoreContract:
             asyncio.run(store.get(uuid4()))
 
     def test_update_status_executes_update(self):
-        from app.domain.jobs.job_state import JobStatus
+        from serveasy.domain.jobs.job_state import JobStatus
         store, conn = self._make_store()
         asyncio.run(store.update_status(uuid4(), JobStatus.RUNNING))
         conn.execute.assert_awaited()
@@ -154,7 +154,7 @@ class TestPostgresJobStoreContract:
         assert "UPDATE jobs" in sql
 
     def test_update_result_sets_succeeded(self):
-        from app.domain.jobs.job_state import JobStatus
+        from serveasy.domain.jobs.job_state import JobStatus
         store, conn = self._make_store()
         asyncio.run(store.update_result(uuid4(), result={"score": 0.9}, finished_at=_now()))
         sql = conn.execute.call_args[0][0]
@@ -163,7 +163,7 @@ class TestPostgresJobStoreContract:
         assert JobStatus.SUCCEEDED.value in args
 
     def test_update_error_sets_failed(self):
-        from app.domain.jobs.job_state import JobStatus
+        from serveasy.domain.jobs.job_state import JobStatus
         store, conn = self._make_store()
         asyncio.run(store.update_error(uuid4(), "ValueError", "bad input", _now()))
         sql = conn.execute.call_args[0][0]
@@ -188,7 +188,7 @@ class TestPostgresJobStoreContract:
 
     def test_requires_dsn(self):
         """PostgresJobStore.create_pool raises ValueError when no DSN is provided."""
-        from app.infra.jobs.postgres_job_store import PostgresJobStore
+        from serveasy.infra.jobs.postgres_job_store import PostgresJobStore
 
         with patch.dict(os.environ, {}, clear=True):
             os.environ.pop("DATABASE_URL", None)
@@ -228,35 +228,35 @@ class TestRedisRateLimiter:
         return FakeRedis()
 
     def test_allows_within_limit(self):
-        from app.security.rate_limit import RedisRateLimiter
+        from serveasy.security.rate_limit import RedisRateLimiter
         rl = RedisRateLimiter(rate=5, per_seconds=1, redis_client=self._make_redis(), name="t")
         assert all(rl.allow("k") for _ in range(5))
 
     def test_blocks_over_limit(self):
-        from app.security.rate_limit import RedisRateLimiter
+        from serveasy.security.rate_limit import RedisRateLimiter
         rl = RedisRateLimiter(rate=3, per_seconds=1, redis_client=self._make_redis(), name="t")
         for _ in range(3):
             rl.allow("k")
         assert rl.allow("k") is False
 
     def test_different_keys_are_independent(self):
-        from app.security.rate_limit import RedisRateLimiter
+        from serveasy.security.rate_limit import RedisRateLimiter
         rl = RedisRateLimiter(rate=1, per_seconds=1, redis_client=self._make_redis(), name="t")
         assert rl.allow("a") is True
         assert rl.allow("b") is True
 
     def test_make_rate_limiter_returns_redis_when_client_provided(self):
-        from app.security.rate_limit import make_rate_limiter, RedisRateLimiter
+        from serveasy.security.rate_limit import make_rate_limiter, RedisRateLimiter
         rl = make_rate_limiter(rate=5, per_seconds=1, name="x", redis_client=self._make_redis())
         assert isinstance(rl, RedisRateLimiter)
 
     def test_make_rate_limiter_returns_in_process_when_no_client(self):
-        from app.security.rate_limit import make_rate_limiter, RateLimiter
+        from serveasy.security.rate_limit import make_rate_limiter, RateLimiter
         rl = make_rate_limiter(rate=5, per_seconds=1)
         assert isinstance(rl, RateLimiter)
 
     def test_in_process_fallback_still_works(self):
-        from app.security.rate_limit import RateLimiter
+        from serveasy.security.rate_limit import RateLimiter
         rl = RateLimiter(rate=2, per_seconds=1)
         assert rl.allow("k") is True
         assert rl.allow("k") is True
@@ -269,22 +269,22 @@ class TestRedisRateLimiter:
 
 class TestEnvApiKeys:
     def setup_method(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         os.environ.pop("API_KEYS", None)
         auth_mod.reload_keys()
 
     def teardown_method(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         os.environ.pop("API_KEYS", None)
         auth_mod.reload_keys()
 
     def test_fallback_keys_work_without_env_var(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         assert auth_mod.authenticate("dev-key") is not None
         assert auth_mod.authenticate("admin-key") is not None
 
     def test_env_var_overrides_keys(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         env_val = "mykey:tenant_x:predict,read_models"
         with patch.dict(os.environ, {"API_KEYS": env_val}):
             auth_mod.reload_keys()
@@ -294,7 +294,7 @@ class TestEnvApiKeys:
             assert "predict" in identity.scopes
 
     def test_env_var_multiple_keys(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         env_val = "k1:t1:predict;k2:t2:admin"
         with patch.dict(os.environ, {"API_KEYS": env_val}):
             auth_mod.reload_keys()
@@ -302,18 +302,18 @@ class TestEnvApiKeys:
             assert auth_mod.authenticate("k2") is not None
 
     def test_env_var_key_not_in_fallback_is_rejected(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         env_val = "only-key:tenant:predict"
         with patch.dict(os.environ, {"API_KEYS": env_val}):
             auth_mod.reload_keys()
             assert auth_mod.authenticate("dev-key") is None
 
     def test_invalid_key_returns_none(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         assert auth_mod.authenticate("not-a-real-key") is None
 
     def test_scopes_parsed_correctly(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         env_val = "svc-key:tenant_svc:predict,read_models,admin"
         with patch.dict(os.environ, {"API_KEYS": env_val}):
             auth_mod.reload_keys()
@@ -321,7 +321,7 @@ class TestEnvApiKeys:
             assert identity.scopes == {"predict", "read_models", "admin"}
 
     def test_malformed_entry_is_skipped(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         env_val = "badkey:tenant_bad;goodkey:tenant_good:predict"
         with patch.dict(os.environ, {"API_KEYS": env_val}):
             auth_mod.reload_keys()
@@ -329,19 +329,19 @@ class TestEnvApiKeys:
             assert auth_mod.authenticate("goodkey") is not None
 
     def test_empty_env_var_falls_back_to_defaults(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         with patch.dict(os.environ, {"API_KEYS": ""}):
             auth_mod.reload_keys()
             assert auth_mod.authenticate("dev-key") is not None
 
     def test_reload_keys_picks_up_new_env(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         with patch.dict(os.environ, {"API_KEYS": "new-key:t:predict"}):
             auth_mod.reload_keys()
             assert auth_mod.authenticate("new-key") is not None
 
     def test_identity_is_frozen(self):
-        import app.security.auth as auth_mod
+        import serveasy.security.auth as auth_mod
         identity = auth_mod.authenticate("dev-key")
         with pytest.raises((AttributeError, TypeError)):
             identity.tenant_id = "hacked"  # type: ignore[misc]
@@ -353,7 +353,7 @@ class TestEnvApiKeys:
 
 class TestArqJobQueue:
     def _make_queue(self):
-        from app.infra.queue.queue import ArqJobQueue
+        from serveasy.infra.queue.queue import ArqJobQueue
         mock_pool = AsyncMock()
         return ArqJobQueue(redis_pool=mock_pool), mock_pool
 
@@ -379,14 +379,14 @@ class TestArqJobQueue:
         assert args[4] == ["a", "b"]
 
     def test_create_queue_returns_none_without_redis_url(self):
-        from app.infra.queue.queue import create_queue
+        from serveasy.infra.queue.queue import create_queue
         with patch.dict(os.environ, {}, clear=True):
             os.environ.pop("REDIS_URL", None)
             result = asyncio.run(create_queue())
             assert result is None
 
     def test_create_queue_returns_none_when_redis_unavailable(self):
-        from app.infra.queue.queue import create_queue
+        from serveasy.infra.queue.queue import create_queue
         with patch.dict(os.environ, {"REDIS_URL": "redis://localhost:9999/0"}):
             result = asyncio.run(create_queue("redis://localhost:9999/0"))
             assert result is None
@@ -399,14 +399,14 @@ class TestAsyncInferenceServiceQueuePath:
     """
 
     def _make_service(self, queue=None):
-        from app.infra.jobs.sqlite_job_store import SQLiteJobStore
-        from app.services.job_service import JobService
-        from app.domain.registry.registry import ModelRegistry
-        from app.services.prediction_service import PredictionService
-        from app.services.routing_service import RoutingService
-        from app.execution.execution_policy import ExecutionPolicy
-        from app.execution.executor import InferenceExecutor
-        from app.services.async_inference_service import AsyncInferenceService
+        from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
+        from serveasy.services.job_service import JobService
+        from serveasy.domain.registry.registry import ModelRegistry
+        from serveasy.services.prediction_service import PredictionService
+        from serveasy.services.routing_service import RoutingService
+        from serveasy.execution.execution_policy import ExecutionPolicy
+        from serveasy.execution.executor import InferenceExecutor
+        from serveasy.services.async_inference_service import AsyncInferenceService
 
         registry = ModelRegistry()
         job_service = JobService(SQLiteJobStore(db_path=":memory:"))
@@ -500,16 +500,16 @@ class TestAsyncInferenceServiceQueuePath:
 
 class TestArqWorkerTasks:
     def _make_ctx(self):
-        from app.infra.jobs.sqlite_job_store import SQLiteJobStore
-        from app.services.job_service import JobService
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
+        from serveasy.services.job_service import JobService
+        from serveasy.domain.registry.registry import ModelRegistry
 
         registry = ModelRegistry()
         job_service = JobService(SQLiteJobStore(db_path=":memory:"))
         return {"registry": registry, "job_service": job_service}, job_service
 
     def test_run_inference_succeeds(self):
-        from app.infra.queue.worker import run_inference
+        from serveasy.infra.queue.worker import run_inference
 
         ctx, job_service = self._make_ctx()
         job_id = asyncio.run(job_service.create_job("echo", "v1", "hello"))
@@ -521,7 +521,7 @@ class TestArqWorkerTasks:
         assert job.result == "hello"
 
     def test_run_inference_marks_failed_on_error(self):
-        from app.infra.queue.worker import run_inference
+        from serveasy.infra.queue.worker import run_inference
 
         ctx, job_service = self._make_ctx()
         job_id = asyncio.run(job_service.create_job("echo", "v1", "hello"))
@@ -536,7 +536,7 @@ class TestArqWorkerTasks:
         assert "boom" in job.error_message
 
     def test_run_batch_inference_succeeds(self):
-        from app.infra.queue.worker import run_batch_inference
+        from serveasy.infra.queue.worker import run_batch_inference
 
         ctx, job_service = self._make_ctx()
         job_id = asyncio.run(job_service.create_job("echo", "v1", ["a", "b"]))
@@ -548,7 +548,7 @@ class TestArqWorkerTasks:
         assert job.result == ["a", "b"]
 
     def test_run_batch_inference_marks_failed_on_error(self):
-        from app.infra.queue.worker import run_batch_inference
+        from serveasy.infra.queue.worker import run_batch_inference
 
         ctx, job_service = self._make_ctx()
         job_id = asyncio.run(job_service.create_job("echo", "v1", ["a"]))
@@ -642,24 +642,24 @@ class TestHTTPIntegrationPhase2:
 
 class TestDepsJobStoreSelection:
     def setup_method(self):
-        import app.adapters.http.deps as deps_mod
+        import serveasy.adapters.http.deps as deps_mod
         deps_mod._job_store = None
 
     def teardown_method(self):
-        import app.adapters.http.deps as deps_mod
+        import serveasy.adapters.http.deps as deps_mod
         deps_mod._job_store = None
 
     def test_selects_sqlite_when_no_database_url(self):
-        from app.infra.jobs.sqlite_job_store import SQLiteJobStore
-        import app.adapters.http.deps as deps_mod
+        from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
+        import serveasy.adapters.http.deps as deps_mod
 
         with patch.dict(os.environ, {"SQLITE_DB_PATH": ":memory:"}, clear=True):
             store = asyncio.run(deps_mod.init_job_store())
             assert isinstance(store, SQLiteJobStore)
 
     def test_selects_postgres_when_database_url_set_and_available(self):
-        import app.adapters.http.deps as deps_mod
-        from app.infra.jobs.postgres_job_store import PostgresJobStore
+        import serveasy.adapters.http.deps as deps_mod
+        from serveasy.infra.jobs.postgres_job_store import PostgresJobStore
 
         mock_store = MagicMock(spec=PostgresJobStore)
 
@@ -668,21 +668,21 @@ class TestDepsJobStoreSelection:
 
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://u:p@localhost/db"}):
             with patch(
-                "app.infra.jobs.postgres_job_store.PostgresJobStore.create_pool",
+                "serveasy.infra.jobs.postgres_job_store.PostgresJobStore.create_pool",
                 side_effect=fake_create_pool,
             ):
                 store = asyncio.run(deps_mod.init_job_store())
                 assert store is mock_store
 
     def test_raises_when_database_url_set_but_postgres_unavailable(self):
-        import app.adapters.http.deps as deps_mod
+        import serveasy.adapters.http.deps as deps_mod
 
         async def fail(*a, **kw):
             raise Exception("connection refused")
 
         with patch.dict(os.environ, {"DATABASE_URL": "postgresql://u:p@localhost/db", "SQLITE_DB_PATH": ":memory:"}):
             with patch(
-                "app.infra.jobs.postgres_job_store.PostgresJobStore.create_pool",
+                "serveasy.infra.jobs.postgres_job_store.PostgresJobStore.create_pool",
                 side_effect=fail,
             ):
                 with pytest.raises(RuntimeError, match="DATABASE_URL is set but Postgres is unreachable"):

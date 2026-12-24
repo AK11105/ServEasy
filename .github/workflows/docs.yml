@@ -10,7 +10,7 @@ on:
     branches: [main]
     paths:
       - 'website/**'
-      - 'app/**'
+      - 'serveasy/**'
       - 'docker-compose*.yml'
       - 'Dockerfile'
       - 'dev.sh'
@@ -20,7 +20,7 @@ on:
   pull_request:
     paths:
       - 'website/**'
-      - 'app/**'
+      - 'serveasy/**'
   workflow_dispatch:
 
 permissions:

@@ -7,9 +7,9 @@ from unittest.mock import patch
 
 import pytest
 
-from app.cli.core.agent import GeneratedCode
-from app.cli.commands.fix import _splice_methods, run_fix
-from app.cli.core.validator import build_definition_source
+from serveasy.cli.core.agent import GeneratedCode
+from serveasy.cli.commands.fix import _splice_methods, run_fix
+from serveasy.cli.core.validator import build_definition_source
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
 
@@ -19,7 +19,7 @@ _BAD_LOAD = "def load(self) -> None:\n    raise RuntimeError('broken')"
 
 
 def _make_source(load=_GOOD_LOAD, predict=_GOOD_PREDICT) -> str:
-    from app.cli.core.inspector import ArtifactMetadata
+    from serveasy.cli.core.inspector import ArtifactMetadata
     meta = ArtifactMetadata(
         framework="sklearn", class_name="Pipeline",
         class_hierarchy=["TfidfVectorizer", "LogisticRegression"],
@@ -59,10 +59,10 @@ def test_run_fix_valid_pipeline_exits_cleanly(tmp_path, monkeypatch):
     definition = tmp_path / "definition.py"
     definition.write_text(_make_source())
 
-    monkeypatch.setattr("app.cli.commands.fix._is_interactive", lambda: False)
+    monkeypatch.setattr("serveasy.cli.commands.fix._is_interactive", lambda: False)
     # Non-interactive with a valid pipeline should print "Nothing to fix" and return
     # We need to supply sample_input — patch validate_pipeline to succeed immediately
-    from app.cli.commands import fix as fix_mod
+    from serveasy.cli.commands import fix as fix_mod
     monkeypatch.setattr(
         fix_mod, "validate_pipeline",
         lambda src, inp, tmp: type("R", (), {"success": True, "output": 1, "error": None})(),
@@ -70,7 +70,7 @@ def test_run_fix_valid_pipeline_exits_cleanly(tmp_path, monkeypatch):
 
     # Patch input() for sample_input since _is_interactive returns False → sys.exit(1)
     # Instead make it interactive and supply input
-    monkeypatch.setattr("app.cli.commands.fix._is_interactive", lambda: True)
+    monkeypatch.setattr("serveasy.cli.commands.fix._is_interactive", lambda: True)
     monkeypatch.setattr("builtins.input", lambda _: "this movie was great")
 
     run_fix(str(tmp_path))  # should return without raising
@@ -84,7 +84,7 @@ def test_run_fix_broken_then_fixed(tmp_path, monkeypatch):
     definition = tmp_path / "definition.py"
     definition.write_text(_make_source(load=_BAD_LOAD))
 
-    monkeypatch.setattr("app.cli.commands.fix._is_interactive", lambda: True)
+    monkeypatch.setattr("serveasy.cli.commands.fix._is_interactive", lambda: True)
     inputs = iter(["this movie was great", "y"])
     monkeypatch.setattr("builtins.input", lambda _: next(inputs))
 
@@ -99,8 +99,8 @@ def test_run_fix_broken_then_fixed(tmp_path, monkeypatch):
             return type("R", (), {"success": False, "output": None, "error": "RuntimeError: broken"})()
         return type("R", (), {"success": True, "output": 1, "error": None})()
 
-    monkeypatch.setattr("app.cli.commands.fix.validate_pipeline", fake_validate)
-    monkeypatch.setattr("app.cli.commands.fix.llm_fix", lambda src, err, **kw: good_code)
+    monkeypatch.setattr("serveasy.cli.commands.fix.validate_pipeline", fake_validate)
+    monkeypatch.setattr("serveasy.cli.commands.fix.llm_fix", lambda src, err, **kw: good_code)
 
     run_fix(str(tmp_path))
 
@@ -117,15 +117,15 @@ def test_run_fix_all_retries_fail_no_write(tmp_path, monkeypatch):
     definition = tmp_path / "definition.py"
     definition.write_text(original)
 
-    monkeypatch.setattr("app.cli.commands.fix._is_interactive", lambda: True)
+    monkeypatch.setattr("serveasy.cli.commands.fix._is_interactive", lambda: True)
     monkeypatch.setattr("builtins.input", lambda _: "test input")
 
     bad_code = GeneratedCode(load_body=_BAD_LOAD, predict_body=_GOOD_PREDICT, raw="")
     monkeypatch.setattr(
-        "app.cli.commands.fix.validate_pipeline",
+        "serveasy.cli.commands.fix.validate_pipeline",
         lambda src, inp, tmp: type("R", (), {"success": False, "output": None, "error": "still broken"})(),
     )
-    monkeypatch.setattr("app.cli.commands.fix.llm_fix", lambda src, err, **kw: bad_code)
+    monkeypatch.setattr("serveasy.cli.commands.fix.llm_fix", lambda src, err, **kw: bad_code)
 
     with pytest.raises(SystemExit) as exc:
         run_fix(str(tmp_path))
@@ -151,7 +151,7 @@ def test_run_fix_missing_definition(tmp_path):
 
 def test_main_fix_subcommand_registered():
     import argparse
-    from app.cli.__main__ import main
+    from serveasy.cli.__main__ import main
     import sys
     with patch.object(sys, "argv", ["serveasy", "fix", "--help"]):
         with pytest.raises(SystemExit) as exc:
@@ -191,10 +191,10 @@ def test_splice_methods_with_helper_method():
     import ast
     import textwrap
     source_with_helper = textwrap.dedent("""\
-        from app.domain.models.base import BaseModel
-        from app.domain.processing.pre import IdentityPreprocessor
-        from app.domain.processing.post import IdentityPostprocessor
-        from app.domain.pipelines.base import InferencePipeline
+        from serveasy.domain.models.base import BaseModel
+        from serveasy.domain.processing.pre import IdentityPreprocessor
+        from serveasy.domain.processing.post import IdentityPostprocessor
+        from serveasy.domain.pipelines.base import InferencePipeline
 
         MODEL_NAME = 'sentiment'
         MODEL_VERSION = 'v1'
@@ -236,8 +236,8 @@ def test_run_fix_non_interactive_with_sample_input_flag(tmp_path, monkeypatch):
     definition = tmp_path / "definition.py"
     definition.write_text(_make_source())
 
-    monkeypatch.setattr("app.cli.commands.fix._is_interactive", lambda: False)
-    from app.cli.commands import fix as fix_mod
+    monkeypatch.setattr("serveasy.cli.commands.fix._is_interactive", lambda: False)
+    from serveasy.cli.commands import fix as fix_mod
     monkeypatch.setattr(
         fix_mod, "validate_pipeline",
         lambda src, inp, tmp: type("R", (), {"success": True, "output": 1, "error": None})(),
@@ -251,7 +251,7 @@ def test_run_fix_non_interactive_without_sample_input_exits(tmp_path, monkeypatc
     definition = tmp_path / "definition.py"
     definition.write_text(_make_source())
 
-    monkeypatch.setattr("app.cli.commands.fix._is_interactive", lambda: False)
+    monkeypatch.setattr("serveasy.cli.commands.fix._is_interactive", lambda: False)
 
     with pytest.raises(SystemExit) as exc:
         run_fix(str(tmp_path), sample_input=None)
@@ -264,7 +264,7 @@ def test_run_fix_interactive_prompts_when_no_flag(tmp_path, monkeypatch):
     definition = tmp_path / "definition.py"
     definition.write_text(_make_source())
 
-    monkeypatch.setattr("app.cli.commands.fix._is_interactive", lambda: True)
+    monkeypatch.setattr("serveasy.cli.commands.fix._is_interactive", lambda: True)
     prompted = {"called": False}
 
     def fake_input(_):
@@ -272,7 +272,7 @@ def test_run_fix_interactive_prompts_when_no_flag(tmp_path, monkeypatch):
         return "this movie was great"
 
     monkeypatch.setattr("builtins.input", fake_input)
-    from app.cli.commands import fix as fix_mod
+    from serveasy.cli.commands import fix as fix_mod
     monkeypatch.setattr(
         fix_mod, "validate_pipeline",
         lambda src, inp, tmp: type("R", (), {"success": True, "output": 1, "error": None})(),
@@ -285,10 +285,10 @@ def test_run_fix_interactive_prompts_when_no_flag(tmp_path, monkeypatch):
 def test_main_fix_subcommand_has_sample_input_flag():
     """--sample-input must be a registered argument on the fix subparser."""
     import sys
-    from app.cli.__main__ import main
+    from serveasy.cli.__main__ import main
     from unittest.mock import patch
 
     with patch.object(sys, "argv", ["serveasy", "fix", "some/dir", "--sample-input", "hello"]):
-        with patch("app.cli.commands.fix.run_fix") as mock_run_fix:
+        with patch("serveasy.cli.commands.fix.run_fix") as mock_run_fix:
             main()
             mock_run_fix.assert_called_once_with(model_dir="some/dir", sample_input="hello", yes=False)

@@ -1,6 +1,6 @@
 """Issue #16 — LLM interpretation stage tests.
 
-Tests for app.cli.core.interpreter: the stage between inspection/spec_builder
+Tests for serveasy.cli.core.interpreter: the stage between inspection/spec_builder
 and codegen that enriches ArtifactMetadata via an LLM call when
 deployment_readiness != "ready".
 """
@@ -13,8 +13,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.cli.core.inspector import ArtifactMetadata, FieldValue
-from app.cli.core.spec_builder import DeploymentSpecCandidate
+from serveasy.cli.core.inspector import ArtifactMetadata, FieldValue
+from serveasy.cli.core.spec_builder import DeploymentSpecCandidate
 
 
 # ---------------------------------------------------------------------------
@@ -82,7 +82,7 @@ class TestInterpretationResult:
     """The result dataclass must hold all fields from the LLM response."""
 
     def test_basic_creation(self):
-        from app.cli.core.interpreter import InterpretationResult
+        from serveasy.cli.core.interpreter import InterpretationResult
         result = InterpretationResult(
             framework="xgboost",
             load_format="joblib",
@@ -100,7 +100,7 @@ class TestInterpretationResult:
         assert result.confidence == "medium"
 
     def test_with_question(self):
-        from app.cli.core.interpreter import InterpretationResult
+        from serveasy.cli.core.interpreter import InterpretationResult
         result = InterpretationResult(
             framework="xgboost",
             load_format="joblib",
@@ -119,7 +119,7 @@ class TestInterpretationResult:
         assert result.suggested_answer == "joblib"
 
     def test_nullable_fields(self):
-        from app.cli.core.interpreter import InterpretationResult
+        from serveasy.cli.core.interpreter import InterpretationResult
         result = InterpretationResult(
             framework="sklearn",
             load_format="joblib",
@@ -137,7 +137,7 @@ class TestInterpretationResult:
         assert result.suggested_sample_input is None
 
     def test_is_dataclass(self):
-        from app.cli.core.interpreter import InterpretationResult
+        from serveasy.cli.core.interpreter import InterpretationResult
         result = InterpretationResult(
             framework="pytorch",
             load_format="state_dict",
@@ -163,7 +163,7 @@ class TestBuildInterpretationPrompt:
     """The prompt must include raw_facts, spec info, and sample input when provided."""
 
     def test_contains_raw_facts(self):
-        from app.cli.core.interpreter import _build_interpretation_prompt
+        from serveasy.cli.core.interpreter import _build_interpretation_prompt
         meta = _make_meta(raw_facts={"format": "pickle", "framework": "unknown", "errors": []})
         spec = _make_spec()
         prompt = _build_interpretation_prompt(meta, spec, sample_input=None)
@@ -171,28 +171,28 @@ class TestBuildInterpretationPrompt:
         assert "unknown" in prompt
 
     def test_contains_spec_readiness(self):
-        from app.cli.core.interpreter import _build_interpretation_prompt
+        from serveasy.cli.core.interpreter import _build_interpretation_prompt
         meta = _make_meta()
         spec = _make_spec(deployment_readiness="needs_clarification")
         prompt = _build_interpretation_prompt(meta, spec, sample_input=None)
         assert "needs_clarification" in prompt
 
     def test_includes_sample_input_when_provided(self):
-        from app.cli.core.interpreter import _build_interpretation_prompt
+        from serveasy.cli.core.interpreter import _build_interpretation_prompt
         meta = _make_meta()
         spec = _make_spec()
         prompt = _build_interpretation_prompt(meta, spec, sample_input="hello world")
         assert "hello world" in prompt
 
     def test_excludes_sample_input_when_none(self):
-        from app.cli.core.interpreter import _build_interpretation_prompt
+        from serveasy.cli.core.interpreter import _build_interpretation_prompt
         meta = _make_meta()
         spec = _make_spec()
         prompt = _build_interpretation_prompt(meta, spec, sample_input=None)
         assert "sample_input" not in prompt.lower() or "null" in prompt.lower() or "none" in prompt.lower()
 
     def test_includes_framework_hint(self):
-        from app.cli.core.interpreter import _build_interpretation_prompt
+        from serveasy.cli.core.interpreter import _build_interpretation_prompt
         meta = _make_meta(
             raw_facts={"format": "pickle", "framework": "unknown", "framework_hint": "xgboost", "errors": []}
         )
@@ -201,7 +201,7 @@ class TestBuildInterpretationPrompt:
         assert "xgboost" in prompt
 
     def test_includes_inspection_errors(self):
-        from app.cli.core.interpreter import _build_interpretation_prompt
+        from serveasy.cli.core.interpreter import _build_interpretation_prompt
         meta = _make_meta(
             inspection_errors=[{"layer": "extraction", "error": "xgboost not installed"}]
         )
@@ -218,7 +218,7 @@ class TestParseInterpretationResponse:
     """Parser must extract valid JSON from LLM response, handling edge cases."""
 
     def test_valid_json_response(self):
-        from app.cli.core.interpreter import _parse_interpretation_response
+        from serveasy.cli.core.interpreter import _parse_interpretation_response
         raw = json.dumps({
             "framework": "xgboost",
             "load_format": "joblib",
@@ -237,7 +237,7 @@ class TestParseInterpretationResponse:
         assert result.confidence == "medium"
 
     def test_json_wrapped_in_markdown_fences(self):
-        from app.cli.core.interpreter import _parse_interpretation_response
+        from serveasy.cli.core.interpreter import _parse_interpretation_response
         raw = "```json\n" + json.dumps({
             "framework": "pytorch",
             "load_format": "state_dict",
@@ -256,7 +256,7 @@ class TestParseInterpretationResponse:
         assert len(result.options) == 2
 
     def test_missing_optional_fields_default_to_none(self):
-        from app.cli.core.interpreter import _parse_interpretation_response
+        from serveasy.cli.core.interpreter import _parse_interpretation_response
         raw = json.dumps({
             "framework": "sklearn",
             "load_format": "joblib",
@@ -272,12 +272,12 @@ class TestParseInterpretationResponse:
         assert result.suggested_sample_input is None
 
     def test_invalid_json_raises_value_error(self):
-        from app.cli.core.interpreter import _parse_interpretation_response
+        from serveasy.cli.core.interpreter import _parse_interpretation_response
         with pytest.raises(ValueError, match="parse"):
             _parse_interpretation_response("This is not JSON at all.")
 
     def test_missing_required_field_raises_value_error(self):
-        from app.cli.core.interpreter import _parse_interpretation_response
+        from serveasy.cli.core.interpreter import _parse_interpretation_response
         raw = json.dumps({
             "framework": "xgboost",
             # missing load_format, input_hint, output_hint, confidence
@@ -286,7 +286,7 @@ class TestParseInterpretationResponse:
             _parse_interpretation_response(raw)
 
     def test_extra_fields_are_ignored(self):
-        from app.cli.core.interpreter import _parse_interpretation_response
+        from serveasy.cli.core.interpreter import _parse_interpretation_response
         raw = json.dumps({
             "framework": "sklearn",
             "load_format": "joblib",
@@ -312,7 +312,7 @@ class TestApplyInterpretation:
     """apply_interpretation patches metadata fields using FieldValue with source='llm'."""
 
     def test_patches_framework(self):
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
         meta = _make_meta()
         result = InterpretationResult(
             framework="xgboost",
@@ -329,7 +329,7 @@ class TestApplyInterpretation:
         assert patched.framework.confidence == "medium"
 
     def test_patches_load_format(self):
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
         meta = _make_meta()
         result = InterpretationResult(
             framework="xgboost",
@@ -345,7 +345,7 @@ class TestApplyInterpretation:
         assert patched.load_format.source == "llm"
 
     def test_patches_input_hint(self):
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
         meta = _make_meta()
         result = InterpretationResult(
             framework="xgboost",
@@ -361,7 +361,7 @@ class TestApplyInterpretation:
         assert patched.input_hint.source == "llm"
 
     def test_patches_output_hint(self):
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
         meta = _make_meta()
         result = InterpretationResult(
             framework="xgboost",
@@ -378,7 +378,7 @@ class TestApplyInterpretation:
 
     def test_does_not_overwrite_higher_priority_source(self):
         """If a field already has source='user' (priority 4), LLM (priority 1) doesn't overwrite."""
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
         meta = _make_meta(
             framework=FieldValue(value="pytorch", source="user", confidence="high")
         )
@@ -398,7 +398,7 @@ class TestApplyInterpretation:
 
     def test_overwrites_lower_priority_source(self):
         """LLM (priority 1) overwrites 'default' (priority 0)."""
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
         meta = _make_meta(
             framework=FieldValue(value="unknown", source="default", confidence="low")
         )
@@ -416,7 +416,7 @@ class TestApplyInterpretation:
         assert patched.framework.source == "llm"
 
     def test_updates_interpretation_confidence(self):
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
         meta = _make_meta()
         result = InterpretationResult(
             framework="sklearn",
@@ -431,7 +431,7 @@ class TestApplyInterpretation:
         assert patched.interpretation_confidence == "high"
 
     def test_does_not_mutate_original(self):
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
         meta = _make_meta()
         original_framework = meta.framework
         result = InterpretationResult(
@@ -450,7 +450,7 @@ class TestApplyInterpretation:
 
     def test_null_framework_in_result_does_not_patch(self):
         """If the LLM returns None for a field, don't overwrite existing value."""
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
         meta = _make_meta(
             framework=FieldValue(value="unknown", source="extractor", confidence="low")
         )
@@ -504,12 +504,12 @@ class TestInterpret:
     """Tests for the interpret() function — the main LLM call orchestrator."""
 
     def test_calls_groq_and_returns_result(self, monkeypatch):
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
         spec = _make_spec()
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_LLM_RESPONSE)
 
@@ -519,7 +519,7 @@ class TestInterpret:
         assert result.load_format == "joblib"
 
     def test_no_api_key_returns_none_with_warning(self, monkeypatch, capsys):
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.delenv("GROQ_API_KEY", raising=False)
         meta = _make_meta()
         spec = _make_spec()
@@ -529,12 +529,12 @@ class TestInterpret:
         assert result is None
 
     def test_groq_network_error_returns_none(self, monkeypatch):
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
         spec = _make_spec()
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.side_effect = Exception("Connection timeout")
 
@@ -543,12 +543,12 @@ class TestInterpret:
         assert result is None
 
     def test_bad_json_from_llm_returns_none(self, monkeypatch):
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
         spec = _make_spec()
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(
                 "Sorry, I don't understand the artifact format."
@@ -559,13 +559,13 @@ class TestInterpret:
         assert result is None
 
     def test_uses_env_model(self, monkeypatch):
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         monkeypatch.setenv("SERVEASY_LLM_MODEL", "mixtral-8x7b-32768")
         meta = _make_meta()
         spec = _make_spec()
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_LLM_RESPONSE)
 
@@ -575,12 +575,12 @@ class TestInterpret:
             assert call_kwargs.kwargs["model"] == "mixtral-8x7b-32768"
 
     def test_passes_sample_input_to_prompt(self, monkeypatch):
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
         spec = _make_spec()
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_LLM_RESPONSE)
 
@@ -600,12 +600,12 @@ class TestInteractiveQuestions:
 
     def test_non_interactive_auto_selects_recommended(self, monkeypatch):
         """In non-interactive mode, the suggested_answer is accepted automatically."""
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
         spec = _make_spec()
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_QUESTION_LLM_RESPONSE)
 
@@ -617,12 +617,12 @@ class TestInteractiveQuestions:
 
     def test_interactive_prompts_user(self, monkeypatch):
         """In interactive mode, the user is prompted to choose from options."""
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
         spec = _make_spec()
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_QUESTION_LLM_RESPONSE)
 
@@ -636,12 +636,12 @@ class TestInteractiveQuestions:
 
     def test_interactive_empty_input_selects_recommended(self, monkeypatch):
         """Pressing Enter with no input selects the recommended (suggested_answer) option."""
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
         spec = _make_spec()
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_QUESTION_LLM_RESPONSE)
 
@@ -655,12 +655,12 @@ class TestInteractiveQuestions:
 
     def test_interactive_invalid_input_uses_recommended(self, monkeypatch):
         """Invalid input (non-numeric, out of range) falls back to recommended."""
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
         spec = _make_spec()
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_QUESTION_LLM_RESPONSE)
 
@@ -672,17 +672,17 @@ class TestInteractiveQuestions:
 
     def test_max_two_questions(self, monkeypatch):
         """At most 2 clarifying questions are asked in interactive mode."""
-        from app.cli.core.interpreter import interpret, _MAX_QUESTIONS
+        from serveasy.cli.core.interpreter import interpret, _MAX_QUESTIONS
         assert _MAX_QUESTIONS == 2
 
     def test_no_question_in_response_skips_prompting(self, monkeypatch):
         """When question is None, no input() is called even in interactive mode."""
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
         spec = _make_spec()
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_LLM_RESPONSE)
 
@@ -703,14 +703,14 @@ class TestSkipLogic:
 
     def test_ready_spec_returns_none(self, monkeypatch):
         """interpret() returns None immediately when spec says 'ready' — no LLM call."""
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta(
             framework=FieldValue(value="sklearn", source="extractor", confidence="high")
         )
         spec = _make_spec(deployment_readiness="ready")
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             result = interpret(meta, spec, sample_input=None, interactive=False)
             # Groq should never be instantiated
             MockGroq.assert_not_called()
@@ -718,12 +718,12 @@ class TestSkipLogic:
         assert result is None
 
     def test_needs_clarification_triggers_llm(self, monkeypatch):
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
         spec = _make_spec(deployment_readiness="needs_clarification")
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_LLM_RESPONSE)
 
@@ -733,12 +733,12 @@ class TestSkipLogic:
         MockGroq.assert_called_once()
 
     def test_unsupported_triggers_llm(self, monkeypatch):
-        from app.cli.core.interpreter import interpret
+        from serveasy.cli.core.interpreter import interpret
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         meta = _make_meta()
         spec = _make_spec(deployment_readiness="unsupported")
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_LLM_RESPONSE)
 
@@ -755,13 +755,13 @@ class TestInterpretationIntegration:
     """End-to-end: interpret() → apply_interpretation() produces enriched metadata."""
 
     def test_full_pipeline_enriches_unknown_metadata(self, monkeypatch):
-        from app.cli.core.interpreter import interpret, apply_interpretation
+        from serveasy.cli.core.interpreter import interpret, apply_interpretation
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
 
         meta = _make_meta()
         spec = _make_spec(deployment_readiness="needs_clarification")
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             instance = MockGroq.return_value
             instance.chat.completions.create.return_value = _mock_groq_response(_GOOD_LLM_RESPONSE)
 
@@ -776,7 +776,7 @@ class TestInterpretationIntegration:
 
     def test_ready_artifact_passes_through_unchanged(self, monkeypatch):
         """A 'ready' artifact skips interpretation — metadata is unchanged."""
-        from app.cli.core.interpreter import interpret, apply_interpretation
+        from serveasy.cli.core.interpreter import interpret, apply_interpretation
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
 
         meta = _make_meta(
@@ -785,7 +785,7 @@ class TestInterpretationIntegration:
         )
         spec = _make_spec(deployment_readiness="ready")
 
-        with patch("app.cli.core.interpreter.Groq") as MockGroq:
+        with patch("serveasy.cli.core.interpreter.Groq") as MockGroq:
             result = interpret(meta, spec, sample_input=None, interactive=False)
 
         assert result is None
@@ -803,7 +803,7 @@ class TestBackwardCompatibility:
 
     def test_apply_interpretation_returns_artifact_metadata(self):
         """Return type is ArtifactMetadata — same type consumed by generate()."""
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
         meta = _make_meta()
         result = InterpretationResult(
             framework="xgboost",
@@ -819,7 +819,7 @@ class TestBackwardCompatibility:
 
     def test_patched_metadata_framework_compares_with_string(self):
         """FieldValue with source='llm' still supports == comparison with plain strings."""
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
         meta = _make_meta()
         result = InterpretationResult(
             framework="xgboost",
@@ -837,8 +837,8 @@ class TestBackwardCompatibility:
 
     def test_patched_metadata_works_with_build_user_prompt(self):
         """The enriched metadata is compatible with agent._build_user_prompt."""
-        from app.cli.core.interpreter import InterpretationResult, apply_interpretation
-        from app.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.interpreter import InterpretationResult, apply_interpretation
+        from serveasy.cli.core.agent import _build_user_prompt
         meta = _make_meta()
         result = InterpretationResult(
             framework="xgboost",

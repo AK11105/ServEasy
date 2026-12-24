@@ -3,14 +3,14 @@ on:
   push:
     branches: ["**"]
     paths:
-      - "app/**"
+      - "serveasy/**"
       - "tests/**"
       - "pyproject.toml"
       - "uv.lock"
   pull_request:
     branches: [main]
     paths:
-      - "app/**"
+      - "serveasy/**"
       - "tests/**"
       - "pyproject.toml"
       - "uv.lock"

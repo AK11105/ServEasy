@@ -16,7 +16,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
 # ---------------------------------------------------------------------------
 
 def _make_meta(framework="generic"):
-    from app.cli.core.inspector import ArtifactMetadata
+    from serveasy.cli.core.inspector import ArtifactMetadata
     return ArtifactMetadata(
         framework=framework,
         class_name="Model",
@@ -32,7 +32,7 @@ def _make_meta(framework="generic"):
 
 
 def _make_answers(sample_input="test"):
-    from app.cli.core.prompts import DeployAnswers
+    from serveasy.cli.core.prompts import DeployAnswers
     return DeployAnswers(
         name="retry_test",
         version="v1",
@@ -43,7 +43,7 @@ def _make_answers(sample_input="test"):
 
 
 def _make_code(load_body="", predict_body="", raw=""):
-    from app.cli.core.agent import GeneratedCode
+    from serveasy.cli.core.agent import GeneratedCode
     return GeneratedCode(load_body=load_body, predict_body=predict_body, raw=raw)
 
 
@@ -56,8 +56,8 @@ class TestValidationRetryTmpDir:
 
     def test_each_attempt_gets_distinct_tmp_dir(self):
         """validate_pipeline is called with a different path on every attempt."""
-        from app.cli.commands.deploy import _run_validation_loop
-        from app.cli.core.validator import ValidationResult
+        from serveasy.cli.commands.deploy import _run_validation_loop
+        from serveasy.cli.core.validator import ValidationResult
 
         seen_dirs: list[Path] = []
 
@@ -65,10 +65,10 @@ class TestValidationRetryTmpDir:
             seen_dirs.append(tmp_dir)
             return ValidationResult(success=False, error="boom")
 
-        with patch("app.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
-             patch("app.cli.commands.deploy.build_definition_source", return_value=""), \
-             patch("app.cli.commands.deploy.fix", return_value=_make_code()), \
-             patch("app.cli.commands.deploy.console"):
+        with patch("serveasy.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
+             patch("serveasy.cli.commands.deploy.build_definition_source", return_value=""), \
+             patch("serveasy.cli.commands.deploy.fix", return_value=_make_code()), \
+             patch("serveasy.cli.commands.deploy.console"):
             _run_validation_loop(_make_meta(), _make_answers(), "/tmp/m.pkl", _make_code())
 
         # All three attempts must have been called
@@ -80,8 +80,8 @@ class TestValidationRetryTmpDir:
 
     def test_each_attempt_tmp_dir_exists_when_called(self):
         """The tmp_dir passed to validate_pipeline must actually exist at call time."""
-        from app.cli.commands.deploy import _run_validation_loop
-        from app.cli.core.validator import ValidationResult
+        from serveasy.cli.commands.deploy import _run_validation_loop
+        from serveasy.cli.core.validator import ValidationResult
 
         dirs_existed: list[bool] = []
 
@@ -89,18 +89,18 @@ class TestValidationRetryTmpDir:
             dirs_existed.append(tmp_dir.exists())
             return ValidationResult(success=False, error="boom")
 
-        with patch("app.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
-             patch("app.cli.commands.deploy.build_definition_source", return_value=""), \
-             patch("app.cli.commands.deploy.fix", return_value=_make_code()), \
-             patch("app.cli.commands.deploy.console"):
+        with patch("serveasy.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
+             patch("serveasy.cli.commands.deploy.build_definition_source", return_value=""), \
+             patch("serveasy.cli.commands.deploy.fix", return_value=_make_code()), \
+             patch("serveasy.cli.commands.deploy.console"):
             _run_validation_loop(_make_meta(), _make_answers(), "/tmp/m.pkl", _make_code())
 
         assert all(dirs_existed), "tmp_dir did not exist when validate_pipeline was called"
 
     def test_each_attempt_tmp_dir_is_under_common_root(self):
         """All per-attempt dirs should share a single parent (one TemporaryDirectory)."""
-        from app.cli.commands.deploy import _run_validation_loop
-        from app.cli.core.validator import ValidationResult
+        from serveasy.cli.commands.deploy import _run_validation_loop
+        from serveasy.cli.core.validator import ValidationResult
 
         seen_dirs: list[Path] = []
 
@@ -108,10 +108,10 @@ class TestValidationRetryTmpDir:
             seen_dirs.append(tmp_dir)
             return ValidationResult(success=False, error="boom")
 
-        with patch("app.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
-             patch("app.cli.commands.deploy.build_definition_source", return_value=""), \
-             patch("app.cli.commands.deploy.fix", return_value=_make_code()), \
-             patch("app.cli.commands.deploy.console"):
+        with patch("serveasy.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
+             patch("serveasy.cli.commands.deploy.build_definition_source", return_value=""), \
+             patch("serveasy.cli.commands.deploy.fix", return_value=_make_code()), \
+             patch("serveasy.cli.commands.deploy.console"):
             _run_validation_loop(_make_meta(), _make_answers(), "/tmp/m.pkl", _make_code())
 
         parents = {d.parent for d in seen_dirs}
@@ -127,8 +127,8 @@ class TestValidationRetryTmpDir:
         stale-module read window.
         With the fix, the new dir is empty when the call begins.
         """
-        from app.cli.commands.deploy import _run_validation_loop
-        from app.cli.core.validator import ValidationResult
+        from serveasy.cli.commands.deploy import _run_validation_loop
+        from serveasy.cli.core.validator import ValidationResult
 
         stale_seen: list[bool] = []
         call_count = 0
@@ -142,10 +142,10 @@ class TestValidationRetryTmpDir:
             call_count += 1
             return ValidationResult(success=False, error="boom")
 
-        with patch("app.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
-             patch("app.cli.commands.deploy.build_definition_source", return_value=""), \
-             patch("app.cli.commands.deploy.fix", return_value=_make_code()), \
-             patch("app.cli.commands.deploy.console"):
+        with patch("serveasy.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
+             patch("serveasy.cli.commands.deploy.build_definition_source", return_value=""), \
+             patch("serveasy.cli.commands.deploy.fix", return_value=_make_code()), \
+             patch("serveasy.cli.commands.deploy.console"):
             _run_validation_loop(_make_meta(), _make_answers(), "/tmp/m.pkl", _make_code())
 
         # None of the dirs should already contain definition.py when the call starts
@@ -156,8 +156,8 @@ class TestValidationRetryTmpDir:
     def test_success_on_second_attempt_returns_code(self):
         """A pass on attempt 2 should return the code; the stale-dir bug would cause attempt 3
         to re-fail, but here we only need to verify the happy path still works."""
-        from app.cli.commands.deploy import _run_validation_loop
-        from app.cli.core.validator import ValidationResult
+        from serveasy.cli.commands.deploy import _run_validation_loop
+        from serveasy.cli.core.validator import ValidationResult
 
         attempt = 0
 
@@ -170,10 +170,10 @@ class TestValidationRetryTmpDir:
 
         good_code = _make_code(raw="good")
 
-        with patch("app.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
-             patch("app.cli.commands.deploy.build_definition_source", return_value=""), \
-             patch("app.cli.commands.deploy.fix", return_value=good_code), \
-             patch("app.cli.commands.deploy.console"):
+        with patch("serveasy.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
+             patch("serveasy.cli.commands.deploy.build_definition_source", return_value=""), \
+             patch("serveasy.cli.commands.deploy.fix", return_value=good_code), \
+             patch("serveasy.cli.commands.deploy.console"):
             result = _run_validation_loop(_make_meta(), _make_answers(), "/tmp/m.pkl", _make_code())
 
         assert result is not None

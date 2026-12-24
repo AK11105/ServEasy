@@ -40,7 +40,7 @@ class TestInspectorDetection:
         with open(pkl_path, "wb") as f:
             pickle.dump(obj, f)
 
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         return inspect_artifact(str(pkl_path))
 
     def test_sklearn_detection(self, tmp_path):
@@ -101,7 +101,7 @@ class TestFrameworkDetectionLogic:
 
     def _meta_for_framework(self, framework: str, class_name: str = "Model", **extra_fields):
         """Build an ArtifactMetadata as if the inspector returned it."""
-        from app.cli.core.inspector import ArtifactMetadata
+        from serveasy.cli.core.inspector import ArtifactMetadata
         return ArtifactMetadata(
             framework=framework,
             class_name=class_name,
@@ -168,8 +168,8 @@ class TestPromptTemplates:
     """Test that _framework_hints returns the right content per framework."""
 
     def _hints_for(self, framework: str, **extra):
-        from app.cli.core.agent import _framework_hints
-        from app.cli.core.inspector import ArtifactMetadata
+        from serveasy.cli.core.agent import _framework_hints
+        from serveasy.cli.core.inspector import ArtifactMetadata
         meta = ArtifactMetadata(
             framework=framework,
             class_name="Model",
@@ -240,8 +240,8 @@ class TestPromptTemplates:
 
     def test_full_prompt_includes_hints(self):
         """_build_user_prompt includes framework hints in the output."""
-        from app.cli.core.agent import _build_user_prompt
-        from app.cli.core.inspector import ArtifactMetadata
+        from serveasy.cli.core.agent import _build_user_prompt
+        from serveasy.cli.core.inspector import ArtifactMetadata
         meta = ArtifactMetadata(
             framework="pytorch",
             class_name="ResNet",
@@ -267,7 +267,7 @@ class TestScaffoldFallback:
     """Test write_scaffold produces a valid, importable Python file with TODOs."""
 
     def _make_meta(self, framework="generic"):
-        from app.cli.core.inspector import ArtifactMetadata
+        from serveasy.cli.core.inspector import ArtifactMetadata
         return ArtifactMetadata(
             framework=framework,
             class_name="MyModel",
@@ -287,7 +287,7 @@ class TestScaffoldFallback:
         return routing_file
 
     def _make_answers(self):
-        from app.cli.core.prompts import DeployAnswers
+        from serveasy.cli.core.prompts import DeployAnswers
         return DeployAnswers(
             name="test_scaffold",
             version="v1",
@@ -297,7 +297,7 @@ class TestScaffoldFallback:
         )
 
     def test_scaffold_writes_definition_py(self, tmp_path):
-        from app.cli.core.writer import write_scaffold
+        from serveasy.cli.core.writer import write_scaffold
         meta = self._make_meta()
         answers = self._make_answers()
 
@@ -313,7 +313,7 @@ class TestScaffoldFallback:
         assert definition.exists()
 
     def test_scaffold_is_valid_python(self, tmp_path):
-        from app.cli.core.writer import write_scaffold
+        from serveasy.cli.core.writer import write_scaffold
         import ast as ast_mod
         meta = self._make_meta()
         answers = self._make_answers()
@@ -332,7 +332,7 @@ class TestScaffoldFallback:
         ast_mod.parse(source)
 
     def test_scaffold_contains_todos(self, tmp_path):
-        from app.cli.core.writer import write_scaffold
+        from serveasy.cli.core.writer import write_scaffold
         meta = self._make_meta()
         answers = self._make_answers()
 
@@ -351,7 +351,7 @@ class TestScaffoldFallback:
 
     def test_scaffold_raises_not_implemented_at_runtime(self, tmp_path):
         """The scaffold file raises NotImplementedError when build_pipeline() is called."""
-        from app.cli.core.writer import write_scaffold
+        from serveasy.cli.core.writer import write_scaffold
         meta = self._make_meta()
         answers = self._make_answers()
 
@@ -375,7 +375,7 @@ class TestScaffoldFallback:
             mod.build_pipeline()
 
     def test_scaffold_copies_artifact(self, tmp_path):
-        from app.cli.core.writer import write_scaffold
+        from serveasy.cli.core.writer import write_scaffold
         meta = self._make_meta()
         answers = self._make_answers()
 
@@ -391,7 +391,7 @@ class TestScaffoldFallback:
         assert artifact_copy.exists()
 
     def test_scaffold_patches_routing(self, tmp_path):
-        from app.cli.core.writer import write_scaffold
+        from serveasy.cli.core.writer import write_scaffold
         meta = self._make_meta()
         answers = self._make_answers()
 
@@ -408,9 +408,9 @@ class TestScaffoldFallback:
 
     def test_deploy_uses_scaffold_on_validation_failure(self, tmp_path, monkeypatch):
         """run_deploy falls back to scaffold when all validation attempts fail."""
-        from app.cli.commands.deploy import run_deploy
-        from app.cli.core.agent import GeneratedCode
-        from app.cli.core.inspector import ArtifactMetadata
+        from serveasy.cli.commands.deploy import run_deploy
+        from serveasy.cli.core.agent import GeneratedCode
+        from serveasy.cli.core.inspector import ArtifactMetadata
 
         meta = ArtifactMetadata(
             framework="generic",
@@ -436,11 +436,11 @@ class TestScaffoldFallback:
         def fake_scaffold(*args, **kwargs):
             scaffold_called["called"] = True
 
-        monkeypatch.setattr("app.cli.commands.deploy._is_interactive", lambda: False)
-        monkeypatch.setattr("app.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
-        monkeypatch.setattr("app.cli.commands.deploy.generate", lambda m, d, **kw: bad_code)
-        monkeypatch.setattr("app.cli.commands.deploy.fix", lambda code, err, **kw: bad_code)
-        monkeypatch.setattr("app.cli.core.writer.write_scaffold", fake_scaffold)
+        monkeypatch.setattr("serveasy.cli.commands.deploy._is_interactive", lambda: False)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.generate", lambda m, d, **kw: bad_code)
+        monkeypatch.setattr("serveasy.cli.commands.deploy.fix", lambda code, err, **kw: bad_code)
+        monkeypatch.setattr("serveasy.cli.core.writer.write_scaffold", fake_scaffold)
 
         run_deploy(
             str(FIXTURE),

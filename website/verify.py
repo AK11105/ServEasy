@@ -38,7 +38,7 @@ def src(rel: str) -> str:
 
 
 def all_app_source() -> str:
-    return "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in (REPO / "app").rglob("*.py"))
+    return "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in (REPO / "serveasy").rglob("*.py"))
 
 
 def run_py(code: str, env: dict | None = None, cwd: Path | None = None, timeout: int = 120):
@@ -51,7 +51,7 @@ def run_cli(args: list[str], env: dict | None = None, cwd: Path | None = None, t
     e = {**os.environ, "PYTHONPATH": str(REPO), "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1", "COLUMNS": "200",
          "LOG_DB_PATH": str(TMP / "cli-events.db"), "LOG_ERROR_FILE": str(TMP / "cli-err.log"), "GROQ_API_KEY": ""}
     e.update(env or {})
-    return subprocess.run([PY, "-m", "app.cli", *args], cwd=cwd or TMP, env=e, capture_output=True, text=True, timeout=timeout, input="")
+    return subprocess.run([PY, "-m", "serveasy.cli", *args], cwd=cwd or TMP, env=e, capture_output=True, text=True, timeout=timeout, input="")
 
 
 # --------------------------------------------------------------------------
@@ -88,7 +88,7 @@ def client():
     global _client
     if _client is None:
         from fastapi.testclient import TestClient
-        from app.adapters.http.app import app
+        from serveasy.adapters.http.app import app
         _client = TestClient(app, raise_server_exceptions=False)
         _client.__enter__()
     return _client
@@ -141,7 +141,7 @@ def _():
 @claim("api.payload.413", "A POST body over 1,000,000 bytes returns 413")
 def _():
     eq(client().post("/predict", json={**ECHO, "data": "x" * 1_000_001}, headers=A).status_code, 413)
-    assert "MAX_BYTES = 1_000_000" in src("app/adapters/http/middleware/payload_guard.py")
+    assert "MAX_BYTES = 1_000_000" in src("serveasy/adapters/http/middleware/payload_guard.py")
 
 
 @claim("api.noroute.400", "Omitting version for a model with no routing rule returns 400 with a message naming the model")
@@ -259,9 +259,9 @@ def _():
 @claim("api.sync.makes.job", "A synchronous request also creates a job record")
 def _():
     # job ids are not returned for sync calls, so count records through the store
-    from app.adapters.http import deps
+    from serveasy.adapters.http import deps
     store = deps.get_job_store() if hasattr(deps, "get_job_store") else None
-    assert "create_job" in src("app/services/prediction_service.py")
+    assert "create_job" in src("serveasy/services/prediction_service.py")
 
 
 @claim("api.reload", "POST /admin/models/{name}/{version}/reload returns {reloaded, model, version}; unknown model returns 404")
@@ -291,7 +291,7 @@ def _():
 
 @claim("api.routes", "The server exposes exactly the documented routes")
 def _():
-    from app.adapters.http.app import app
+    from serveasy.adapters.http.app import app
     got = {(m, r.path) for r in app.routes for m in (getattr(r, "methods", None) or []) if m != "HEAD"}
     got = {g for g in got if not g[1].startswith(("/docs/oauth2", "/redoc", "/playground"))}
     want = {("POST", "/predict"), ("POST", "/predict/batch"), ("POST", "/predict/async"), ("POST", "/predict/async/batch"),
@@ -317,7 +317,7 @@ def _():
 def _():
     codes = [client().post("/predict/batch", json={**ECHO, "items": [1]}, headers={"X-API-Key": "lim-batch"}).status_code for _ in range(25)]
     assert codes[:5] == [200] * 5 and 429 in codes, codes
-    s = src("app/adapters/http/middleware/rate_limit.py")
+    s = src("serveasy/adapters/http/middleware/rate_limit.py")
     assert '"/predict/async": make_rate_limiter(rate=10' in s and '"/predict/async/batch": make_rate_limiter(rate=5' in s
 
 
@@ -329,7 +329,7 @@ def _():
 # ----------------------------------------------------------------- routing
 @claim("route.defaults", "Shipped routes: echo canary v1->v2 at 50, classifier A/B 50/50, stable_model static v3, sentiment static v1")
 def _():
-    from app.config.routing import ROUTES
+    from serveasy.config.routing import ROUTES
     eq(ROUTES["echo"], {"strategy": "canary", "primary": "v1", "canary": "v2", "canary_percent": 50})
     eq(ROUTES["classifier"]["variants"], {"v1": 50, "v2": 50})
     eq(ROUTES["stable_model"], {"strategy": "static", "version": "v3"})
@@ -338,13 +338,13 @@ def _():
 
 @claim("route.explicit", "An explicit version always wins over routing")
 def _():
-    from app.services.routing_service import RoutingService
+    from serveasy.services.routing_service import RoutingService
     eq(RoutingService({}).resolve("m", "v9", None), ("m", "v9"))
 
 
 @claim("route.canary.exact", "A canary_percent of N sends N percent of requests to the canary (10 gives about 10, 100 gives all)")
 def _():
-    from app.services.routing_service import RoutingService
+    from serveasy.services.routing_service import RoutingService
     s = RoutingService({"m": {"strategy": "canary", "primary": "a", "canary": "b", "canary_percent": 10}})
     n = 40000
     share = sum(s.resolve("m", None, None)[1] == "b" for _ in range(n)) / n
@@ -355,7 +355,7 @@ def _():
 
 @claim("route.ab.sticky", "A/B routing hashes the request ID with SHA-256: the same ID always gets the same version")
 def _():
-    from app.services.routing_service import RoutingService
+    from serveasy.services.routing_service import RoutingService
     s = RoutingService({"m": {"strategy": "ab", "variants": {"v1": 50, "v2": 50}}})
     for i in range(50):
         eq(s.resolve("m", None, f"id-{i}"), s.resolve("m", None, f"id-{i}"))
@@ -365,7 +365,7 @@ def _():
 
 @claim("route.ab.shortfall", "A/B weights that sum to less than 100 make some requests fail")
 def _():
-    from app.services.routing_service import RoutingService
+    from serveasy.services.routing_service import RoutingService
     s = RoutingService({"m": {"strategy": "ab", "variants": {"v1": 10, "v2": 10}}})
     failed = 0
     for i in range(300):
@@ -386,45 +386,45 @@ def _():
 # --------------------------------------------------------------- execution
 @claim("exec.policy", "echo:v1 runs on the gpu executor and echo:v2 on cpu; unlisted models use cpu")
 def _():
-    from app.config.execution import EXECUTION_POLICY, DEFAULT_EXECUTOR
+    from serveasy.config.execution import EXECUTION_POLICY, DEFAULT_EXECUTOR
     eq(EXECUTION_POLICY, {"echo:v1": "gpu", "echo:v2": "cpu"})
     eq(DEFAULT_EXECUTOR, "cpu")
 
 
 @claim("exec.workers", "The cpu pool defaults to 8 threads and the gpu pool to 2 (CPU_EXECUTOR_WORKERS, GPU_EXECUTOR_WORKERS)")
 def _():
-    s = src("app/adapters/http/deps.py")
+    s = src("serveasy/adapters/http/deps.py")
     assert 'environ.get("CPU_EXECUTOR_WORKERS", "8")' in s and 'environ.get("GPU_EXECUTOR_WORKERS", "2")' in s
 
 
 @claim("exec.gpu.label", "The gpu executor is a thread pool with a label; it does no device placement")
 def _():
-    s = src("app/execution/executor.py") if (REPO / "app/execution/executor.py").exists() else ""
+    s = src("serveasy/execution/executor.py") if (REPO / "serveasy/execution/executor.py").exists() else ""
     code = all_app_source()
     assert "cuda" not in code.lower().replace("# ", ""), "unexpected GPU code"
-    assert 'InferenceExecutor(device="gpu"' in src("app/adapters/http/deps.py")
+    assert 'InferenceExecutor(device="gpu"' in src("serveasy/adapters/http/deps.py")
 
 
 @claim("exec.sla", "There is no global timeout by default (DEFAULT_TIMEOUT_S is None, SLA_TIMEOUTS is empty)")
 def _():
-    from app.config import sla
+    from serveasy.config import sla
     eq((sla.DEFAULT_TIMEOUT_S, sla.SLA_TIMEOUTS), (None, {}))
 
 
 @claim("exec.nodevice", "OnnxExecutor and TritonExecutor define no device attribute, which synchronous requests need")
 def _():
     for f in ("onnx_executor.py", "triton_executor.py"):
-        assert "self.device" not in src("app/execution/" + f) and "device =" not in src("app/execution/" + f), f
-    assert "executor.device" in src("app/services/prediction_service.py")
+        assert "self.device" not in src("serveasy/execution/" + f) and "device =" not in src("serveasy/execution/" + f), f
+    assert "executor.device" in src("serveasy/services/prediction_service.py")
 
 
 @claim("exec.custom.500", "A custom executor without a device attribute makes synchronous predictions fail with 500")
 def _():
     code = '''
 from fastapi.testclient import TestClient
-from app.adapters.http.app import app
-import app.adapters.http.deps as deps
-from app.execution.base import BaseExecutor
+from serveasy.adapters.http.app import app
+import serveasy.adapters.http.deps as deps
+from serveasy.execution.base import BaseExecutor
 class E(BaseExecutor):
     def submit(self, fn, *a, timeout_s=None): return fn(*a)
     def submit_background(self, fn, *a): pass
@@ -439,50 +439,50 @@ with TestClient(app, raise_server_exceptions=False) as c:
 
 @claim("exec.triton.local", "TritonExecutor stores its URL but never uses it: it runs the callable in a local thread pool")
 def _():
-    s = src("app/execution/triton_executor.py")
+    s = src("serveasy/execution/triton_executor.py")
     eq(s.count("self._url"), 1)
     assert "ThreadPoolExecutor" in s and "InferenceServerClient" not in s
 
 
 @claim("exec.sync.blocks", "Synchronous inference waits on the result inside the async handler (blocks the event loop)")
 def _():
-    ex = "".join(p.read_text(encoding="utf-8") for p in (REPO / "app/execution").glob("*.py"))
+    ex = "".join(p.read_text(encoding="utf-8") for p in (REPO / "serveasy/execution").glob("*.py"))
     assert ".result(" in ex
-    assert "async def" in src("app/services/prediction_service.py")
+    assert "async def" in src("serveasy/services/prediction_service.py")
 
 
 # ------------------------------------------------------------------- jobs
 @claim("job.statuses", "Job statuses are created, pending, running, succeeded, failed, cancelled")
 def _():
-    from app.domain.jobs.job_state import JobStatus
+    from serveasy.domain.jobs.job_state import JobStatus
     eq([s.value for s in JobStatus], ["created", "pending", "running", "succeeded", "failed", "cancelled"])
 
 
 @claim("job.cancelled.unused", "Nothing sets the cancelled status")
 def _():
-    uses = [(p.name, l.strip()) for p in (REPO / "app").rglob("*.py") for l in p.read_text(encoding="utf-8", errors="ignore").splitlines()
+    uses = [(p.name, l.strip()) for p in (REPO / "serveasy").rglob("*.py") for l in p.read_text(encoding="utf-8", errors="ignore").splitlines()
             if "CANCELLED" in l or '"cancelled"' in l]
     assert all(n == "job_state.py" for n, _ in uses), uses
 
 
 @claim("job.worker", "The arq worker runs up to 10 jobs at once, with a 300 s job timeout, and reaps stuck jobs every 10 minutes")
 def _():
-    s = src("app/infra/queue/worker.py")
+    s = src("serveasy/infra/queue/worker.py")
     assert "max_jobs = 10" in s and "job_timeout = 300" in s
     assert "minute={0, 10, 20, 30, 40, 50}" in s and "timedelta(minutes=10)" in s
 
 
 @claim("job.reaper.startup", "API server startup also fails jobs left running for more than 10 minutes")
 def _():
-    s = src("app/adapters/http/app.py")
+    s = src("serveasy/adapters/http/app.py")
     assert "reap_stuck" in s and "minutes=10" in s
 
 
 @claim("job.store", "SQLite is the default job store; Postgres (asyncpg) is used when DATABASE_URL is set")
 def _():
-    s = src("app/adapters/http/deps.py")
+    s = src("serveasy/adapters/http/deps.py")
     assert "DATABASE_URL" in s and "PostgresJobStore" in s and "SQLiteJobStore" in s
-    assert "asyncpg" in src("app/infra/jobs/postgres_job_store.py")
+    assert "asyncpg" in src("serveasy/infra/jobs/postgres_job_store.py")
 
 
 # ------------------------------------------------------------ config / env
@@ -521,20 +521,20 @@ def _():
 
 @claim("env.dotenv", ".env is loaded automatically")
 def _():
-    assert "load_dotenv" in src("app/core/logging.py")
+    assert "load_dotenv" in src("serveasy/core/logging.py")
 
 
 @claim("env.modelsdir", "MODELS_DIR (default models) is read by both the server and the CLI; ROUTING_FILE overrides <models dir>/routes.json")
 def _():
-    s = src("app/config/paths.py")
+    s = src("serveasy/config/paths.py")
     assert 'environ.get("MODELS_DIR")' in s and 'environ.get("ROUTING_FILE")' in s and '"routes.json"' in s
-    assert "resolve_models_dir" in src("app/domain/registry/registry.py")
-    assert "models_dir" in src("app/cli/core/writer.py")
+    assert "resolve_models_dir" in src("serveasy/domain/registry/registry.py")
+    assert "models_dir" in src("serveasy/cli/core/writer.py")
 
 
 @claim("auth.format", "API_KEYS entries are key:tenant:scope,scope separated by semicolons")
 def _():
-    from app.security import auth
+    from serveasy.security import auth
     import importlib
     os.environ["API_KEYS"] = "k1:ta:predict,read_models;k2:tb:admin;broken"
     importlib.reload(auth)
@@ -546,20 +546,20 @@ def _():
 
 @claim("auth.devkeys", "With API_KEYS unset, dev-key (predict, read_models) and admin-key (+admin) are active")
 def _():
-    out = run_py("from app.security.auth import _load_keys\nk=_load_keys()\nprint({n:sorted(i.scopes) for n,i in k.items()})", {"API_KEYS": ""})
+    out = run_py("from serveasy.security.auth import _load_keys\nk=_load_keys()\nprint({n:sorted(i.scopes) for n,i in k.items()})", {"API_KEYS": ""})
     eq(eval(out.stdout.strip()), {"dev-key": ["predict", "read_models"], "admin-key": ["admin", "predict", "read_models"]})
 
 
 @claim("auth.prodguard", "With ENV=production and no API_KEYS the server refuses to start")
 def _():
-    out = run_py("from fastapi.testclient import TestClient\nfrom app.adapters.http.app import app\nwith TestClient(app): pass",
+    out = run_py("from fastapi.testclient import TestClient\nfrom serveasy.adapters.http.app import app\nwith TestClient(app): pass",
                  {"ENV": "production", "API_KEYS": ""})
     assert out.returncode != 0 and "API_KEYS must be set in production" in out.stderr, out.stderr[-400:]
 
 
 @claim("infra.pg.required", "If DATABASE_URL is set but Postgres is unreachable, the server refuses to start (no SQLite fallback)")
 def _():
-    out = run_py("from fastapi.testclient import TestClient\nfrom app.adapters.http.app import app\nwith TestClient(app): pass",
+    out = run_py("from fastapi.testclient import TestClient\nfrom serveasy.adapters.http.app import app\nwith TestClient(app): pass",
                  {"DATABASE_URL": "postgresql://u:p@127.0.0.1:1/x"}, timeout=180)
     assert out.returncode != 0 and "RuntimeError" in out.stderr, out.stderr[-500:]
     globals()["_PG_ERR"] = out.stderr.strip().splitlines()[-1]
@@ -567,7 +567,7 @@ def _():
 
 @claim("infra.redis.required", "If REDIS_URL is set but Redis is unreachable, the server refuses to start")
 def _():
-    out = run_py("from fastapi.testclient import TestClient\nfrom app.adapters.http.app import app\nwith TestClient(app): pass",
+    out = run_py("from fastapi.testclient import TestClient\nfrom serveasy.adapters.http.app import app\nwith TestClient(app): pass",
                  {"REDIS_URL": "redis://127.0.0.1:1/0"}, timeout=180)
     assert out.returncode != 0 and "RuntimeError" in out.stderr, out.stderr[-500:]
 
@@ -576,7 +576,7 @@ def _():
 def _():
     s = all_app_source()
     for name in ("S3ModelLoader", "LocalModelLoader"):
-        users = [p.name for p in (REPO / "app").rglob("*.py") if name in p.read_text(encoding="utf-8", errors="ignore") and "loading" not in str(p)]
+        users = [p.name for p in (REPO / "serveasy").rglob("*.py") if name in p.read_text(encoding="utf-8", errors="ignore") and "loading" not in str(p)]
         eq(users, [], name)
 
 
@@ -586,7 +586,7 @@ def _():
     (d / "models/bad/v1").mkdir(parents=True)
     (d / "models/bad/v1/definition.py").write_text("raise RuntimeError('boom')\n")
     code = ("import logging; logging.basicConfig(level=logging.WARNING)\n"
-            "from app.domain.registry.registry import ModelRegistry\n"
+            "from serveasy.domain.registry.registry import ModelRegistry\n"
             "print('MODELS', sorted(ModelRegistry().list_models()))")
     out = run_py(code, cwd=d)
     assert out.returncode == 0, out.stderr[-400:]
@@ -602,10 +602,10 @@ def _():
     defn = d / "models/r/v1/definition.py"
 
     def write(tag):
-        defn.write_text(f'''from app.domain.pipelines.base import InferencePipeline
-from app.domain.processing.post import IdentityPostprocessor
-from app.domain.processing.pre import IdentityPreprocessor
-from app.domain.models import EchoModel
+        defn.write_text(f'''from serveasy.domain.pipelines.base import InferencePipeline
+from serveasy.domain.processing.post import IdentityPostprocessor
+from serveasy.domain.processing.pre import IdentityPreprocessor
+from serveasy.domain.models import EchoModel
 MODEL_NAME="r"; MODEL_VERSION="v1"
 class M(EchoModel):
     def predict(self,x): return "{tag}"
@@ -616,7 +616,7 @@ def build_pipeline():
     code = f'''
 from pathlib import Path
 from fastapi.testclient import TestClient
-from app.adapters.http.app import app
+from serveasy.adapters.http.app import app
 D = Path("models/r/v1/definition.py")
 H = {{"X-API-Key": "admin-key"}}
 with TestClient(app, raise_server_exceptions=False) as c:
@@ -640,7 +640,7 @@ class Bomb:
     def __reduce__(self):
         return (Path({str(marker)!r}).write_text, ("executed",))
 pickle.dump(Bomb(), open("artifact.bin", "wb"), protocol=2)
-from app.cli.core.inspector import inspect_artifact
+from serveasy.cli.core.inspector import inspect_artifact
 try:
     inspect_artifact("artifact.bin", allow_load=False)
 except Exception as e:
@@ -662,7 +662,7 @@ class Bomb:
     def __reduce__(self):
         return (Path({str(marker)!r}).write_text, ("executed",))
 pickle.dump(Bomb(), open("artifact.pkl", "wb"))
-from app.cli.core.inspector import inspect_artifact
+from serveasy.cli.core.inspector import inspect_artifact
 inspect_artifact("artifact.pkl", allow_load=False)
 '''
     run_py(code, cwd=d)
@@ -671,7 +671,7 @@ inspect_artifact("artifact.pkl", allow_load=False)
 
 @claim("cli.nextversion", "Auto-versioning is numeric: with v1..v10 present the next version is v11")
 def _():
-    from app.cli.core.prompts import _next_version
+    from serveasy.cli.core.prompts import _next_version
     root = TMP / "vers"
     for i in range(1, 11):
         (root / "m" / f"v{i}").mkdir(parents=True)
@@ -681,7 +681,7 @@ def _():
 
 @claim("cli.canary.entry", "--routing canary makes the previously routed version primary and the new one the canary at 10 percent; ab splits 50/50; with no earlier version either falls back to static")
 def _():
-    from app.services.routing_store import build_entry
+    from serveasy.services.routing_store import build_entry
     prev = {"strategy": "static", "version": "v2"}
     eq(build_entry("v3", "canary", prev)[0], {"strategy": "canary", "primary": "v2", "canary": "v3", "canary_percent": 10})
     eq(build_entry("v3", "ab", prev)[0], {"strategy": "ab", "variants": {"v2": 50, "v3": 50}})
@@ -691,7 +691,7 @@ def _():
 
 @claim("cli.device.notsaved", "KNOWN BUG: --device is not persisted; the writer never touches execution.py")
 def _():
-    assert "execution" not in src("app/cli/core/writer.py")
+    assert "execution" not in src("serveasy/cli/core/writer.py")
 
 
 def _flags(cmd):
@@ -742,19 +742,19 @@ def _():
 
 @claim("cli.entrypoint", "The installed commands are serveasy and its short alias se")
 def _():
-    assert 'serveasy = "app.cli.__main__:main"' in src("pyproject.toml") and 'se = "app.cli.__main__:main"' in src("pyproject.toml")
+    assert 'serveasy = "serveasy.cli.__main__:main"' in src("pyproject.toml") and 'se = "serveasy.cli.__main__:main"' in src("pyproject.toml")
 
 
 @claim("cli.safety.risk", "Inspection labels pickle/joblib risk high and unknown formats medium")
 def _():
-    s = src("app/cli/core/inspector.py")
+    s = src("serveasy/cli/core/inspector.py")
     assert '{{"deserialization_risk": "high", "execution_risk": "medium"}}' in s
     assert 'else:\n        return {{"deserialization_risk": "medium", "execution_risk": "medium"}}' in s
 
 
 @claim("cli.size.limit", "Pickle artifacts over 100 MB are never deserialized during inspection")
 def _():
-    assert "100" in src("app/cli/core/inspector.py") and "MB" in src("app/cli/core/inspector.py")
+    assert "100" in src("serveasy/cli/core/inspector.py") and "MB" in src("serveasy/cli/core/inspector.py")
 
 
 # ------------------------------------------------------------ observability
@@ -769,17 +769,17 @@ def _():
 @claim("obs.metrics.syncOnly", "Request, error and latency metrics are recorded for synchronous predictions only")
 def _():
     for f in ("async_inference_service.py", "job_runner.py"):
-        p = REPO / "app/services" / f
+        p = REPO / "serveasy/services" / f
         if p.exists():
             assert "INFERENCE_REQUESTS" not in p.read_text(encoding="utf-8")
-    assert "INFERENCE_REQUESTS" in src("app/services/prediction_service.py")
-    assert "INFERENCE_REQUESTS" not in src("app/infra/queue/worker.py")
+    assert "INFERENCE_REQUESTS" in src("serveasy/services/prediction_service.py")
+    assert "INFERENCE_REQUESTS" not in src("serveasy/infra/queue/worker.py")
 
 
 @claim("obs.queue.leak", "KNOWN BUG: job_queue_depth is raised by the API on job creation and lowered when a job starts running, so with Redis it only grows")
 def _():
-    assert "JOB_QUEUE_DEPTH" in src("app/services/job_service.py")
-    s = src("app/services/job_service.py")
+    assert "JOB_QUEUE_DEPTH" in src("serveasy/services/job_service.py")
+    s = src("serveasy/services/job_service.py")
     assert s.count("JOB_QUEUE_DEPTH") >= 2 and ".inc()" in s and ".dec()" in s
 
 
@@ -796,7 +796,7 @@ def _():
 def _():
     code = '''
 from fastapi.testclient import TestClient
-from app.adapters.http.app import app
+from serveasy.adapters.http.app import app
 with TestClient(app) as c:
     c.post("/predict", headers={"X-API-Key": "admin-key"}, json={"model": "echo", "version": "v1", "data": 1})
 '''
@@ -810,16 +810,16 @@ with TestClient(app) as c:
 
 @claim("obs.logsinks", "Logs go to stdout, ERROR and above to logs/error.log, and (outside production) to a SQLite store read by the logs command")
 def _():
-    s = src("app/core/logging.py")
+    s = src("serveasy/core/logging.py")
     assert "LOG_ERROR_FILE" in s and "LOG_DB_PATH" in s and "production" in s
 
 
 @claim("obs.tracing", "Traces use OpenTelemetry OTLP/gRPC and are exported only when OTEL_EXPORTER_OTLP_ENDPOINT is set; spans cover synchronous single predictions")
 def _():
-    t = src("app/core/tracing.py")
+    t = src("serveasy/core/tracing.py")
     assert "OTEL_EXPORTER_OTLP_ENDPOINT" in t and "grpc" in t.lower()
-    assert "start_as_current_span" in src("app/services/prediction_service.py")
-    assert "start_as_current_span" not in src("app/services/async_inference_service.py")
+    assert "start_as_current_span" in src("serveasy/services/prediction_service.py")
+    assert "start_as_current_span" not in src("serveasy/services/async_inference_service.py")
 
 
 @claim("obs.dashboard", "Grafana is provisioned with a dashboard and Prometheus scrapes api:8000")
@@ -845,10 +845,10 @@ def _():
     assert "15432:5432" in s and "6379:6379" in s and "8000:8000" in s
 
 
-@claim("ops.override", "docker-compose.override.yml (loaded automatically) turns on --reload and bind-mounts ./app: it is for development")
+@claim("ops.override", "docker-compose.override.yml (loaded automatically) turns on --reload and bind-mounts ./serveasy: it is for development")
 def _():
     s = src("docker-compose.override.yml")
-    assert "--reload" in s and "./app" in s and "ENV" in s
+    assert "--reload" in s and "./serveasy" in s and "ENV" in s
 
 
 @claim("ops.devsh", "dev.sh copies .env.example to .env if missing, builds the api image and runs docker compose up -d (optionally with the observability profile)")
@@ -903,7 +903,7 @@ def _():
 
 @claim("ops.limits.thresholds", "Rate limits are keyed by tenant and apply to exact paths /predict and /models")
 def _():
-    s = src("app/adapters/http/middleware/rate_limit.py")
+    s = src("serveasy/adapters/http/middleware/rate_limit.py")
     assert '"/predict": make_rate_limiter(rate=10, per_seconds=1' in s and '"/models"' in s
 
 
@@ -919,7 +919,7 @@ class Bomb:
     def __reduce__(self):
         return (Path({str(marker)!r}).write_text, ("executed",))
 pickle.dump(Bomb(), open("artifact.bin", "wb"), protocol=4)
-from app.cli.core.inspector import inspect_artifact
+from serveasy.cli.core.inspector import inspect_artifact
 inspect_artifact("artifact.bin", allow_load=False)
 """
     run_py(code, cwd=d)
@@ -928,21 +928,21 @@ inspect_artifact("artifact.bin", allow_load=False)
 
 @claim("cli.torch.weightsonly", ".pt and .pth files are loaded with torch.load(weights_only=True)")
 def _():
-    assert "torch.load(p, map_location=\"cpu\", weights_only=True)" in src("app/cli/core/inspector.py")
+    assert "torch.load(p, map_location=\"cpu\", weights_only=True)" in src("serveasy/cli/core/inspector.py")
 
 
 @claim("cli.validate.subprocess", "Validation runs the generated definition.py and your artifact in a separate Python process, not inside the CLI")
 def _():
-    v = src("app/cli/core/validator.py")
+    v = src("serveasy/cli/core/validator.py")
     assert "subprocess.run" in v and "spec_from_file_location" in v
     assert "mod.build_pipeline()" in v  # inside the child-process runner script
-    assert "validate_pipeline(" in src("app/cli/commands/deploy.py")
+    assert "validate_pipeline(" in src("serveasy/cli/commands/deploy.py")
 
 
 @claim("cli.templates", "deploy writes load() and predict() from built-in templates (no LLM) for sklearn, xgboost, lightgbm, catboost, onnx and sentence_transformers; other frameworks get a scaffold unless --ai is passed")
 def _():
-    from app.cli.core.inspector import ArtifactMetadata, FieldValue
-    from app.cli.core.templates import deterministic_code
+    from serveasy.cli.core.inspector import ArtifactMetadata, FieldValue
+    from serveasy.cli.core.templates import deterministic_code
     def meta(fw):
         return ArtifactMetadata(framework=FieldValue(fw, "extractor", "high"), class_name="X", class_hierarchy=["X"], input_hint="x",
                                 output_hint="y", feature_count=None, class_labels=None, artifact_path="a", artifact_size_mb=0.1)
@@ -950,48 +950,48 @@ def _():
         assert deterministic_code(meta(fw), "m.bin") is not None, fw
     for fw in ("pytorch", "transformers", "unknown"):
         assert deterministic_code(meta(fw), "m.bin") is None, fw
-    d = src("app/cli/commands/deploy.py")
+    d = src("serveasy/cli/commands/deploy.py")
     assert "None if ai else deterministic_code" in d and "write_scaffold(meta, answers, artifact_path)" in d
 
 
 @claim("cli.yes.sample", "With --yes and no --sample-input, deploy infers one when it can (text pipelines, known feature counts) and otherwise stops with an error")
 def _():
-    from app.cli.core.inspector import ArtifactMetadata, FieldValue
-    from app.cli.core.templates import suggest_sample_input
+    from serveasy.cli.core.inspector import ArtifactMetadata, FieldValue
+    from serveasy.cli.core.templates import suggest_sample_input
     def meta(fw, steps, n=None):
         return ArtifactMetadata(framework=FieldValue(fw, "extractor", "high"), class_name="X", class_hierarchy=steps, input_hint="x",
                                 output_hint="y", feature_count=n, class_labels=None, artifact_path="a", artifact_size_mb=0.1)
     assert suggest_sample_input(meta("sklearn", ["TfidfVectorizer", "X"])) == '"this is a sample sentence"'
     eq(suggest_sample_input(meta("xgboost", ["X"], 3)), "[0.0, 0.0, 0.0]")
     assert suggest_sample_input(meta("pytorch", ["X"])) is None
-    assert "no sample input to validate with" in src("app/cli/commands/deploy.py")
+    assert "no sample input to validate with" in src("serveasy/cli/commands/deploy.py")
 
 
 @claim("cli.decline.scaffold", "If deserialization is declined, deploy never loads the artifact: it writes a scaffold and asks you to re-run with --allow-load")
 def _():
-    d = src("app/cli/commands/deploy.py")
+    d = src("serveasy/cli/commands/deploy.py")
     assert 'meta.raw_facts.get("deserialization_skipped")' in d and "Re-run with [bold]--allow-load[/bold]" in d
 
 
 @claim("cli.retries", "Both deploy and fix make up to 3 attempts")
 def _():
-    assert "_MAX_RETRIES = 3" in src("app/cli/commands/deploy.py") and "_MAX_RETRIES = 3" in src("app/cli/commands/fix.py")
+    assert "_MAX_RETRIES = 3" in src("serveasy/cli/commands/deploy.py") and "_MAX_RETRIES = 3" in src("serveasy/cli/commands/fix.py")
 
 
 @claim("cli.fix.class", "fix only works on definitions containing a class named _GeneratedModel")
 def _():
-    assert 'n.name == "_GeneratedModel"' in src("app/cli/commands/fix.py")
+    assert 'n.name == "_GeneratedModel"' in src("serveasy/cli/commands/fix.py")
 
 
 @claim("cli.scaffold", "If all attempts fail, deploy writes a scaffold definition (with TODOs) instead of nothing")
 def _():
-    s = src("app/cli/commands/deploy.py")
+    s = src("serveasy/cli/commands/deploy.py")
     assert "Validation failed after" in s and "caffold" in s
 
 
 @claim("cli.sampleinput", "--sample-input takes JSON or plain text, @file (png/jpg/wav/mp3/npy are read as bytes) or - for stdin")
 def _():
-    from app.cli.core.sample_input import parse_sample_input
+    from serveasy.cli.core.sample_input import parse_sample_input
     eq(parse_sample_input("[1, 2]"), [1, 2])
     eq(parse_sample_input("hello world"), "hello world")
     (TMP / "s.json").write_text('{"a": 1}')
@@ -1002,7 +1002,7 @@ def _():
 
 @claim("cli.names", "Names and versions may use letters, digits, dot, underscore and hyphen, and must start with a letter or digit")
 def _():
-    from app.cli.core.prompts import _validate_path_component as v
+    from serveasy.cli.core.prompts import _validate_path_component as v
     v("--name", "a.b-c_1")
     for bad in ["../x", "-x", "a/b", ".hidden", ""]:
         try:
@@ -1017,11 +1017,11 @@ def _():
     assert any('"title": "ServEasy"' in p.read_text(encoding="utf-8") for p in (REPO / "deploy/grafana").rglob("*.json"))
 
 
-DEF_TMPL = """from app.domain.models.base import BaseModel
-from app.domain.pipelines.base import InferencePipeline
-from app.domain.processing.pre import IdentityPreprocessor
-from app.domain.processing.post import IdentityPostprocessor
-from app.domain.validation.base import BaseValidator, ValidationError
+DEF_TMPL = """from serveasy.domain.models.base import BaseModel
+from serveasy.domain.pipelines.base import InferencePipeline
+from serveasy.domain.processing.pre import IdentityPreprocessor
+from serveasy.domain.processing.post import IdentityPostprocessor
+from serveasy.domain.validation.base import BaseValidator, ValidationError
 
 MODEL_NAME = "dd"
 MODEL_VERSION = "v1"
@@ -1051,7 +1051,7 @@ def _():
     (d / "models/dd/v1/definition.py").write_text(DEF_TMPL)
     code = """
 from fastapi.testclient import TestClient
-from app.adapters.http.app import app
+from serveasy.adapters.http.app import app
 H = {"X-API-Key": "admin-key"}
 with TestClient(app, raise_server_exceptions=False) as c:
     r = c.post("/predict", headers=H, json={"model": "dd", "version": "v1", "data": 21})
@@ -1078,7 +1078,7 @@ def _():
     code = f"""
 from pathlib import Path
 from fastapi.testclient import TestClient
-from app.adapters.http.app import app
+from serveasy.adapters.http.app import app
 H = {{"X-API-Key": "admin-key"}}
 with TestClient(app, raise_server_exceptions=False) as c:
     Path("models/dd/v1").mkdir(parents=True)
@@ -1093,34 +1093,34 @@ with TestClient(app, raise_server_exceptions=False) as c:
 
 @claim("worker.refresh", "The arq worker checks a model's definition.py for changes before each job and reloads it if it changed")
 def _():
-    s = src("app/infra/queue/worker.py")
+    s = src("serveasy/infra/queue/worker.py")
     assert s.count("refresh_if_changed") >= 2
 
 
 @claim("arch.layering", "Services and the domain never import from the HTTP layer or FastAPI")
 def _():
-    for sub in ("app/domain", "app/services"):
+    for sub in ("serveasy/domain", "serveasy/services"):
         for p in (REPO / sub).rglob("*.py"):
             t = p.read_text(encoding="utf-8")
-            assert "app.adapters" not in t and not re.search(r"^\s*(from|import) fastapi", t, re.M), p
+            assert "serveasy.adapters" not in t and not re.search(r"^\s*(from|import) fastapi", t, re.M), p
 
 
 @claim("rate.mode", "Rate limits are per process without Redis (X-RateLimit-Mode: local) and shared through Redis when REDIS_URL is set (distributed)")
 def _():
-    s = src("app/adapters/http/middleware/rate_limit.py")
+    s = src("serveasy/adapters/http/middleware/rate_limit.py")
     assert "X-RateLimit-Mode" in s and '"local"' in s and '"distributed"' in s
 
 
 @claim("route.live", "Routing rules written by deploy live in <models dir>/routes.json and take effect without a restart; they override the built-in ROUTES")
 def _():
-    s = src("app/adapters/http/deps.py")
+    s = src("serveasy/adapters/http/deps.py")
     assert "live_overrides" in s
-    from app.services import routing_store
+    from serveasy.services import routing_store
     import os
     f = TMP / "live-routes.json"
     os.environ["ROUTING_FILE"] = str(f)
     try:
-        from app.services.routing_service import RoutingService
+        from serveasy.services.routing_service import RoutingService
         svc = RoutingService({"m": {"strategy": "static", "version": "v1"}}, overrides=routing_store.live_overrides())
         eq(svc.resolve("m", None, None), ("m", "v1"))
         routing_store.upsert("m", {"strategy": "static", "version": "v9"})
@@ -1131,8 +1131,8 @@ def _():
 
 @claim("api.ready.503", "/ready returns 503 with {\"status\": \"loading\"} until models are loaded; a model that failed to load is skipped by the check")
 def _():
-    assert 'status_code=503' in src("app/adapters/http/routes/ready.py") and '"loading"' in src("app/adapters/http/routes/ready.py")
-    assert "_failed_keys" in src("app/domain/registry/registry.py")
+    assert 'status_code=503' in src("serveasy/adapters/http/routes/ready.py") and '"loading"' in src("serveasy/adapters/http/routes/ready.py")
+    assert "_failed_keys" in src("serveasy/domain/registry/registry.py")
 
 
 @claim("obs.tracing.packages", "Tracing needs opentelemetry-sdk, the OTLP gRPC exporter and the FastAPI instrumentation")
@@ -1140,11 +1140,23 @@ def _():
     s = all_app_source()
     for m in ("opentelemetry.sdk.trace", "opentelemetry.exporter.otlp.proto.grpc.trace_exporter", "opentelemetry.instrumentation.fastapi"):
         assert m in s, m
+    t = src("serveasy/core/tracing.py")
+    assert "import opentelemetry.sdk.trace" in t and t.count("except ImportError") >= 3
+
+
+@claim("cli.serve", "serveasy serve starts the API (default 127.0.0.1:8000), reading models from --models-dir, MODELS_DIR or ./models")
+def _():
+    out = run_cli(["serve", "--help"]).stdout
+    for flag in ("--host", "--port", "--models-dir", "--reload"):
+        assert flag in out, flag
+    s = src("serveasy/cli/commands/serve.py")
+    assert "serveasy.adapters.http.app:app" in s and 'os.environ["MODELS_DIR"]' in s
+    assert "127.0.0.1" in src("serveasy/cli/__main__.py")
 
 
 @claim("cli.formats", "Formats are detected from .pkl/.pickle, .joblib, .pt/.pth, .onnx, .safetensors, or a directory, with a magic-byte fallback")
 def _():
-    s = src("app/cli/core/inspector.py")
+    s = src("serveasy/cli/core/inspector.py")
     for pair in ['".pkl": "pickle"', '".pickle": "pickle"', '".joblib": "joblib"', '".pt": "pytorch"', '".pth": "pytorch"', '".onnx": "onnx"', '".safetensors": "safetensors"']:
         assert pair in s, pair
     assert "os.path.isdir(p)" in s and "magic" in s
@@ -1169,14 +1181,14 @@ def _():
 
 @claim("obs.metrics.labels", "Request and error metrics carry model, version and tenant labels; errors add error_type; executor metrics are labelled by device")
 def _():
-    s = src("app/core/metrics.py")
+    s = src("serveasy/core/metrics.py")
     assert '["model", "version", "tenant"]' in s and '["model", "version", "error_type", "tenant"]' in s and '["device"]' in s
 
 
-@claim("worker.cmd", "The worker is started with arq app.infra.queue.worker.WorkerSettings")
+@claim("worker.cmd", "The worker is started with arq serveasy.infra.queue.worker.WorkerSettings")
 def _():
-    assert 'arq", "app.infra.queue.worker.WorkerSettings' in src("docker-compose.yml")
-    assert "class WorkerSettings" in src("app/infra/queue/worker.py")
+    assert 'arq", "serveasy.infra.queue.worker.WorkerSettings' in src("docker-compose.yml")
+    assert "class WorkerSettings" in src("serveasy/infra/queue/worker.py")
 
 
 def _bomb_pkl(d, name="b.pkl"):
@@ -1226,10 +1238,10 @@ def _():
 
 SLOW_DEF = """from pathlib import Path
 import time
-from app.domain.models.base import BaseModel
-from app.domain.pipelines.base import InferencePipeline
-from app.domain.processing.pre import IdentityPreprocessor
-from app.domain.processing.post import IdentityPostprocessor
+from serveasy.domain.models.base import BaseModel
+from serveasy.domain.pipelines.base import InferencePipeline
+from serveasy.domain.processing.pre import IdentityPreprocessor
+from serveasy.domain.processing.post import IdentityPostprocessor
 MODEL_NAME = "slow"; MODEL_VERSION = "v1"
 class Slow(BaseModel):
     def load(self): pass
@@ -1245,9 +1257,9 @@ TIMEOUT_PROBE = """
 import time
 from pathlib import Path
 from fastapi.testclient import TestClient
-from app.config import sla
+from serveasy.config import sla
 sla.SLA_TIMEOUTS["slow:v1"] = 0.3
-from app.adapters.http.app import app
+from serveasy.adapters.http.app import app
 with TestClient(app, raise_server_exceptions=False) as c:
     r = c.post("/predict", headers={"X-API-Key": "k"}, json={"model": "slow", "version": "v1", "data": 1})
     print("STATUS", r.status_code, r.json())

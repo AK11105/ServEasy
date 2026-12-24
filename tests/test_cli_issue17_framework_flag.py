@@ -31,14 +31,14 @@ def _venv_python():
 
 class TestInspectArtifactFrameworkHint:
     def test_no_hint_leaves_framework_from_extractor(self):
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE))
         assert meta.framework == "sklearn"
         assert meta.framework.source == "extractor"
         assert meta.raw_facts.get("framework_hint") is None
 
     def test_hint_recorded_in_raw_facts_before_extraction(self):
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), framework_hint="sklearn")
         assert meta.raw_facts["framework_hint"] == "sklearn"
 
@@ -54,7 +54,7 @@ class TestInspectArtifactFrameworkHint:
         with open(pkl_path, "wb") as f:
             pickle.dump(obj, f)
 
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta_without_hint = inspect_artifact(str(pkl_path))
         assert meta_without_hint.framework == "generic"
 
@@ -69,7 +69,7 @@ class TestInspectArtifactFrameworkHint:
         with open(pkl_path, "wb") as f:
             pickle.dump(obj, f)
 
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(pkl_path), framework_hint="xgboost")
         assert meta.class_name == "dict"
         assert meta.raw_facts.get("class_name") == "dict"
@@ -78,7 +78,7 @@ class TestInspectArtifactFrameworkHint:
     def test_hint_wins_even_over_confident_detection(self):
         """A --framework hint is trusted input: it always wins, even against
         a confidently (and correctly) detected framework."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), framework_hint="pytorch")
         assert meta.framework == "pytorch"
         assert meta.framework.source == "user"
@@ -92,12 +92,12 @@ class TestInspectArtifactFrameworkHint:
 
 class TestSpecBuilderFrameworkHint:
     def test_readiness_needs_clarification_without_hint(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
         raw_facts = {"format": "pickle", "framework": "generic", "load_via": "pickle"}
         assert _derive_readiness(raw_facts) == "needs_clarification"
 
     def test_readiness_ready_when_hint_fills_gap(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
         raw_facts = {
             "format": "pickle", "framework": "generic",
             "framework_hint": "xgboost", "load_via": "pickle",
@@ -107,7 +107,7 @@ class TestSpecBuilderFrameworkHint:
     def test_hint_ignored_when_framework_already_resolved(self):
         """The hint only fills gaps — it never overrides a resolved framework
         fact in raw_facts (that fact stays the ground-truth extraction result)."""
-        from app.cli.core.spec_builder import _derive_readiness, build_deployment_spec
+        from serveasy.cli.core.spec_builder import _derive_readiness, build_deployment_spec
         raw_facts = {
             "format": "pickle", "framework": "sklearn",
             "framework_hint": "pytorch", "load_via": "joblib",
@@ -118,7 +118,7 @@ class TestSpecBuilderFrameworkHint:
         assert "scikit-learn" in spec.required_packages
 
     def test_build_deployment_spec_uses_hint_for_required_packages(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
         raw_facts = {
             "format": "pickle", "framework": "unknown",
             "framework_hint": "lightgbm", "load_via": "pickle",
@@ -135,8 +135,8 @@ class TestSpecBuilderFrameworkHint:
 
 class TestDeployCLIFrameworkFlag:
     def test_run_deploy_passes_framework_to_inspect_artifact(self, monkeypatch):
-        from app.cli.commands import deploy as deploy_module
-        from app.cli.core.inspector import inspect_artifact as real_inspect
+        from serveasy.cli.commands import deploy as deploy_module
+        from serveasy.cli.core.inspector import inspect_artifact as real_inspect
 
         captured = {}
 
@@ -152,7 +152,7 @@ class TestDeployCLIFrameworkFlag:
 
     def test_cli_rejects_unknown_framework_choice(self):
         result = subprocess.run(
-            [_venv_python(), "-m", "app.cli", "deploy", str(FIXTURE), "--framework", "not-a-real-framework"],
+            [_venv_python(), "-m", "serveasy.cli", "deploy", str(FIXTURE), "--framework", "not-a-real-framework"],
             capture_output=True, text=True, cwd=str(ROOT),
         )
         assert result.returncode != 0
@@ -161,7 +161,7 @@ class TestDeployCLIFrameworkFlag:
     def test_cli_framework_flag_overrides_preview_metadata(self):
         result = subprocess.run(
             [
-                _venv_python(), "-m", "app.cli", "deploy", str(FIXTURE),
+                _venv_python(), "-m", "serveasy.cli", "deploy", str(FIXTURE),
                 "--name", "sentiment", "--version", "v1",
                 "--device", "cpu", "--routing", "static",
                 "--sample-input", "great movie",

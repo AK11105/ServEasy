@@ -8,10 +8,10 @@ import time
 
 import pytest
 
-from app.cli.core.prompts import _next_version
-from app.domain.registry.registry import ModelNotFoundError, ModelRegistry
-from app.services import routing_store
-from app.services.routing_service import RoutingService
+from serveasy.cli.core.prompts import _next_version
+from serveasy.domain.registry.registry import ModelNotFoundError, ModelRegistry
+from serveasy.services import routing_store
+from serveasy.services.routing_service import RoutingService
 
 
 # --- auto-versioning is numeric -------------------------------------------------------
@@ -37,10 +37,10 @@ def test_next_version_ignores_non_version_dirs(tmp_path):
 # --- registry: models dir, reload from disk, discovery after startup -------------------
 
 DEFINITION = textwrap.dedent('''
-    from app.domain.models.base import BaseModel
-    from app.domain.processing.pre import IdentityPreprocessor
-    from app.domain.processing.post import IdentityPostprocessor
-    from app.domain.pipelines.base import InferencePipeline
+    from serveasy.domain.models.base import BaseModel
+    from serveasy.domain.processing.pre import IdentityPreprocessor
+    from serveasy.domain.processing.post import IdentityPostprocessor
+    from serveasy.domain.pipelines.base import InferencePipeline
 
     MODEL_NAME = "demo"
     MODEL_VERSION = "v1"

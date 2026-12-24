@@ -20,7 +20,7 @@ class TestDeploymentSpecCandidateCreation:
     """DeploymentSpecCandidate can be instantiated with all expected fields."""
 
     def test_basic_creation_all_fields(self):
-        from app.cli.core.spec_builder import DeploymentSpecCandidate
+        from serveasy.cli.core.spec_builder import DeploymentSpecCandidate
 
         spec = DeploymentSpecCandidate(
             framework="sklearn",
@@ -38,7 +38,7 @@ class TestDeploymentSpecCandidateCreation:
         assert spec.deployment_readiness == "ready"
 
     def test_nullable_fields_accept_none(self):
-        from app.cli.core.spec_builder import DeploymentSpecCandidate
+        from serveasy.cli.core.spec_builder import DeploymentSpecCandidate
 
         spec = DeploymentSpecCandidate(
             framework=None,
@@ -54,12 +54,12 @@ class TestDeploymentSpecCandidateCreation:
 
     def test_is_dataclass(self):
         from dataclasses import is_dataclass
-        from app.cli.core.spec_builder import DeploymentSpecCandidate
+        from serveasy.cli.core.spec_builder import DeploymentSpecCandidate
 
         assert is_dataclass(DeploymentSpecCandidate)
 
     def test_required_packages_defaults_to_empty_list(self):
-        from app.cli.core.spec_builder import DeploymentSpecCandidate
+        from serveasy.cli.core.spec_builder import DeploymentSpecCandidate
 
         spec = DeploymentSpecCandidate(
             framework="sklearn",
@@ -72,7 +72,7 @@ class TestDeploymentSpecCandidateCreation:
         assert spec.required_packages == []
 
     def test_capabilities_defaults_to_empty_list(self):
-        from app.cli.core.spec_builder import DeploymentSpecCandidate
+        from serveasy.cli.core.spec_builder import DeploymentSpecCandidate
 
         spec = DeploymentSpecCandidate(
             framework="pytorch",
@@ -89,7 +89,7 @@ class TestDeploymentSpecCandidateReadinessValues:
     """deployment_readiness must be one of the three valid values."""
 
     def test_ready_is_valid(self):
-        from app.cli.core.spec_builder import DeploymentSpecCandidate
+        from serveasy.cli.core.spec_builder import DeploymentSpecCandidate
 
         spec = DeploymentSpecCandidate(
             framework="sklearn",
@@ -102,7 +102,7 @@ class TestDeploymentSpecCandidateReadinessValues:
         assert spec.deployment_readiness == "ready"
 
     def test_needs_clarification_is_valid(self):
-        from app.cli.core.spec_builder import DeploymentSpecCandidate
+        from serveasy.cli.core.spec_builder import DeploymentSpecCandidate
 
         spec = DeploymentSpecCandidate(
             framework=None,
@@ -115,7 +115,7 @@ class TestDeploymentSpecCandidateReadinessValues:
         assert spec.deployment_readiness == "needs_clarification"
 
     def test_unsupported_is_valid(self):
-        from app.cli.core.spec_builder import DeploymentSpecCandidate
+        from serveasy.cli.core.spec_builder import DeploymentSpecCandidate
 
         spec = DeploymentSpecCandidate(
             framework=None,
@@ -136,7 +136,7 @@ class TestDeriveReadinessUnsupported:
     """format == 'unknown' → 'unsupported'."""
 
     def test_unknown_format_returns_unsupported(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "unknown",
@@ -146,7 +146,7 @@ class TestDeriveReadinessUnsupported:
         assert _derive_readiness(raw_facts) == "unsupported"
 
     def test_unknown_format_overrides_valid_framework(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "unknown",
@@ -156,7 +156,7 @@ class TestDeriveReadinessUnsupported:
         assert _derive_readiness(raw_facts) == "unsupported"
 
     def test_missing_format_key_returns_unsupported(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {"framework": "sklearn", "load_format": "joblib"}
         assert _derive_readiness(raw_facts) == "unsupported"
@@ -166,7 +166,7 @@ class TestDeriveReadinessNeedsClarification:
     """framework is None/unknown OR load_format is None → 'needs_clarification'."""
 
     def test_none_framework_returns_needs_clarification(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "pickle",
@@ -176,7 +176,7 @@ class TestDeriveReadinessNeedsClarification:
         assert _derive_readiness(raw_facts) == "needs_clarification"
 
     def test_unknown_framework_returns_needs_clarification(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "pickle",
@@ -186,13 +186,13 @@ class TestDeriveReadinessNeedsClarification:
         assert _derive_readiness(raw_facts) == "needs_clarification"
 
     def test_missing_framework_key_returns_needs_clarification(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {"format": "pickle", "load_format": "joblib"}
         assert _derive_readiness(raw_facts) == "needs_clarification"
 
     def test_none_load_format_returns_needs_clarification(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "pickle",
@@ -202,7 +202,7 @@ class TestDeriveReadinessNeedsClarification:
         assert _derive_readiness(raw_facts) == "needs_clarification"
 
     def test_missing_load_format_key_returns_needs_clarification(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "pickle",
@@ -211,7 +211,7 @@ class TestDeriveReadinessNeedsClarification:
         assert _derive_readiness(raw_facts) == "needs_clarification"
 
     def test_generic_framework_returns_needs_clarification(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "pickle",
@@ -225,7 +225,7 @@ class TestDeriveReadinessReady:
     """format known + framework known + load_format known → 'ready'."""
 
     def test_sklearn_pickle_ready(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "pickle",
@@ -235,7 +235,7 @@ class TestDeriveReadinessReady:
         assert _derive_readiness(raw_facts) == "ready"
 
     def test_pytorch_state_dict_ready(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "pytorch",
@@ -245,7 +245,7 @@ class TestDeriveReadinessReady:
         assert _derive_readiness(raw_facts) == "ready"
 
     def test_onnx_ready(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "onnx",
@@ -255,7 +255,7 @@ class TestDeriveReadinessReady:
         assert _derive_readiness(raw_facts) == "ready"
 
     def test_transformers_directory_ready(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "directory",
@@ -265,7 +265,7 @@ class TestDeriveReadinessReady:
         assert _derive_readiness(raw_facts) == "ready"
 
     def test_xgboost_ready(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "pickle",
@@ -279,19 +279,19 @@ class TestDeriveReadinessEdgeCases:
     """Edge cases and rule priority."""
 
     def test_format_unknown_takes_priority_over_missing_framework(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {"format": "unknown", "framework": None, "load_format": None}
         # First rule wins: format == "unknown" → "unsupported"
         assert _derive_readiness(raw_facts) == "unsupported"
 
     def test_empty_raw_facts_returns_unsupported(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         assert _derive_readiness({}) == "unsupported"
 
     def test_errors_in_raw_facts_do_not_affect_readiness_directly(self):
-        from app.cli.core.spec_builder import _derive_readiness
+        from serveasy.cli.core.spec_builder import _derive_readiness
 
         raw_facts = {
             "format": "pickle",
@@ -311,7 +311,7 @@ class TestBuildDeploymentSpecFrameworkMapping:
     """build_deployment_spec correctly maps raw_facts framework to spec fields."""
 
     def test_sklearn_pickle(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -331,7 +331,7 @@ class TestBuildDeploymentSpecFrameworkMapping:
         assert spec.deployment_readiness == "ready"
 
     def test_pytorch_state_dict(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pytorch",
@@ -347,7 +347,7 @@ class TestBuildDeploymentSpecFrameworkMapping:
         assert spec.deployment_readiness == "ready"
 
     def test_pytorch_full_model(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pytorch",
@@ -360,7 +360,7 @@ class TestBuildDeploymentSpecFrameworkMapping:
         assert "torch" in spec.required_packages
 
     def test_onnx(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "onnx",
@@ -374,7 +374,7 @@ class TestBuildDeploymentSpecFrameworkMapping:
         assert spec.deployment_readiness == "ready"
 
     def test_transformers_directory(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "directory",
@@ -390,7 +390,7 @@ class TestBuildDeploymentSpecFrameworkMapping:
         assert spec.deployment_readiness == "ready"
 
     def test_xgboost(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -405,7 +405,7 @@ class TestBuildDeploymentSpecFrameworkMapping:
         assert spec.deployment_readiness == "ready"
 
     def test_lightgbm(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -419,7 +419,7 @@ class TestBuildDeploymentSpecFrameworkMapping:
         assert spec.deployment_readiness == "ready"
 
     def test_catboost(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -432,7 +432,7 @@ class TestBuildDeploymentSpecFrameworkMapping:
         assert "catboost" in spec.required_packages
 
     def test_sentence_transformers(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -445,7 +445,7 @@ class TestBuildDeploymentSpecFrameworkMapping:
         assert "sentence-transformers" in spec.required_packages
 
     def test_safetensors(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "safetensors",
@@ -461,7 +461,7 @@ class TestBuildDeploymentSpecCapabilities:
     """build_deployment_spec derives capabilities from raw_facts."""
 
     def test_has_predict_adds_predict_capability(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -475,7 +475,7 @@ class TestBuildDeploymentSpecCapabilities:
         assert "predict_proba" not in spec.capabilities
 
     def test_has_predict_proba_adds_both_capabilities(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -489,7 +489,7 @@ class TestBuildDeploymentSpecCapabilities:
         assert "predict_proba" in spec.capabilities
 
     def test_no_predict_gives_empty_capabilities(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pytorch",
@@ -501,7 +501,7 @@ class TestBuildDeploymentSpecCapabilities:
         assert "predict" not in spec.capabilities
 
     def test_missing_has_predict_key_gives_empty_capabilities(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "onnx",
@@ -517,7 +517,7 @@ class TestBuildDeploymentSpecLoaderStrategy:
     """build_deployment_spec correctly maps load_format to loader_strategy."""
 
     def test_joblib_loader(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -528,7 +528,7 @@ class TestBuildDeploymentSpecLoaderStrategy:
         assert spec.loader_strategy == "joblib"
 
     def test_pickle_loader(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -539,7 +539,7 @@ class TestBuildDeploymentSpecLoaderStrategy:
         assert spec.loader_strategy == "pickle"
 
     def test_none_load_format_gives_none_strategy(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -555,35 +555,35 @@ class TestBuildDeploymentSpecArtifactType:
     """build_deployment_spec maps format to artifact_type."""
 
     def test_pickle_format(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {"format": "pickle", "framework": "sklearn", "load_format": "joblib"}
         spec = build_deployment_spec(raw_facts)
         assert spec.artifact_type == "pickle"
 
     def test_pytorch_format(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {"format": "pytorch", "framework": "pytorch", "load_format": "state_dict"}
         spec = build_deployment_spec(raw_facts)
         assert spec.artifact_type == "pytorch"
 
     def test_onnx_format(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {"format": "onnx", "framework": "onnx", "load_format": "onnx_session"}
         spec = build_deployment_spec(raw_facts)
         assert spec.artifact_type == "onnx"
 
     def test_directory_format(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {"format": "directory", "framework": "transformers", "load_format": "from_pretrained"}
         spec = build_deployment_spec(raw_facts)
         assert spec.artifact_type == "directory"
 
     def test_unknown_format_gives_none(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {"format": "unknown", "framework": "sklearn", "load_format": "joblib"}
         spec = build_deployment_spec(raw_facts)
@@ -600,7 +600,7 @@ class TestBuildDeploymentSpecIntegration:
 
     def test_realistic_sklearn_pipeline_extraction(self):
         """Simulates raw_facts from inspecting tests/fixtures/sentiment.pkl."""
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "artifact_path": "/path/to/sentiment.pkl",
@@ -633,7 +633,7 @@ class TestBuildDeploymentSpecIntegration:
         assert spec.deployment_readiness == "ready"
 
     def test_realistic_pytorch_state_dict(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "artifact_path": "/path/to/model.pt",
@@ -656,7 +656,7 @@ class TestBuildDeploymentSpecIntegration:
         assert spec.deployment_readiness == "ready"
 
     def test_realistic_unknown_format(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "artifact_path": "/path/to/model.xyz",
@@ -674,7 +674,7 @@ class TestBuildDeploymentSpecIntegration:
 
     def test_realistic_partial_extraction_missing_load_format(self):
         """High-confidence sklearn detection but missing load_format → needs_clarification."""
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -698,7 +698,7 @@ class TestBuildDeploymentSpecPurity:
     """build_deployment_spec does not mutate the input raw_facts dict."""
 
     def test_does_not_mutate_input(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
         import copy
 
         raw_facts = {
@@ -712,7 +712,7 @@ class TestBuildDeploymentSpecPurity:
         assert raw_facts == original
 
     def test_returns_new_instance_each_call(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -733,13 +733,13 @@ class TestBuildDeploymentSpecEdgeCases:
     """Edge cases: empty dicts, extra keys, unusual values."""
 
     def test_empty_raw_facts(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         spec = build_deployment_spec({})
         assert spec.deployment_readiness == "unsupported"
 
     def test_extra_keys_ignored(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -753,7 +753,7 @@ class TestBuildDeploymentSpecEdgeCases:
 
     def test_load_via_used_as_fallback_for_load_format(self):
         """If load_format is missing but load_via exists, it should be used."""
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "pickle",
@@ -766,7 +766,7 @@ class TestBuildDeploymentSpecEdgeCases:
         assert spec.deployment_readiness == "ready"
 
     def test_joblib_format_treated_as_pickle_artifact(self):
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         raw_facts = {
             "format": "joblib",

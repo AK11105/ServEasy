@@ -28,28 +28,28 @@ import pytest
 
 
 class TestModuleStructure:
-    """The shared sample_input module must exist in app.cli.core."""
+    """The shared sample_input module must exist in serveasy.cli.core."""
 
     def test_module_is_importable(self):
-        from app.cli.core.sample_input import parse_sample_input
+        from serveasy.cli.core.sample_input import parse_sample_input
         assert callable(parse_sample_input)
 
     def test_module_exposes_parse_sample_input_function(self):
-        import app.cli.core.sample_input as mod
+        import serveasy.cli.core.sample_input as mod
         assert hasattr(mod, "parse_sample_input")
 
     def test_deploy_imports_from_shared_module(self):
         """deploy.py should import parse_sample_input from the shared module."""
-        from app.cli.commands.deploy import _parse_sample_input
-        from app.cli.core.sample_input import parse_sample_input
+        from serveasy.cli.commands.deploy import _parse_sample_input
+        from serveasy.cli.core.sample_input import parse_sample_input
         # They should be the same function (or deploy wraps it)
         # We just verify deploy's _parse_sample_input handles @file syntax
         assert callable(_parse_sample_input)
 
     def test_fix_imports_from_shared_module(self):
         """fix.py should import parse_sample_input from the shared module."""
-        from app.cli.commands.fix import _parse_sample_input
-        from app.cli.core.sample_input import parse_sample_input
+        from serveasy.cli.commands.fix import _parse_sample_input
+        from serveasy.cli.core.sample_input import parse_sample_input
         assert callable(_parse_sample_input)
 
 
@@ -62,7 +62,7 @@ class TestBackwardCompatibility:
     """All existing _parse_sample_input behavior must be preserved."""
 
     def _parse(self, raw: str):
-        from app.cli.core.sample_input import parse_sample_input
+        from serveasy.cli.core.sample_input import parse_sample_input
         return parse_sample_input(raw)
 
     def test_json_array_becomes_list(self):
@@ -116,7 +116,7 @@ class TestAtFileJSON:
     """@path/to/file.json should read and parse the file as JSON."""
 
     def _parse(self, raw: str):
-        from app.cli.core.sample_input import parse_sample_input
+        from serveasy.cli.core.sample_input import parse_sample_input
         return parse_sample_input(raw)
 
     def test_json_file_with_array(self, tmp_path):
@@ -171,7 +171,7 @@ class TestAtFileText:
     """@path/to/file.txt should read as text; if not valid JSON, return string."""
 
     def _parse(self, raw: str):
-        from app.cli.core.sample_input import parse_sample_input
+        from serveasy.cli.core.sample_input import parse_sample_input
         return parse_sample_input(raw)
 
     def test_text_file_plain_string(self, tmp_path):
@@ -210,7 +210,7 @@ class TestAtFileBinary:
     """Binary files (.png, .jpg, .jpeg, .wav, .mp3, .npy) loaded as bytes."""
 
     def _parse(self, raw: str):
-        from app.cli.core.sample_input import parse_sample_input
+        from serveasy.cli.core.sample_input import parse_sample_input
         return parse_sample_input(raw)
 
     def test_png_file_returns_bytes(self, tmp_path):
@@ -280,7 +280,7 @@ class TestAtFileErrors:
     """Error cases for @file references."""
 
     def _parse(self, raw: str):
-        from app.cli.core.sample_input import parse_sample_input
+        from serveasy.cli.core.sample_input import parse_sample_input
         return parse_sample_input(raw)
 
     def test_missing_file_raises_file_not_found_error(self):
@@ -315,37 +315,37 @@ class TestStdinPipe:
     """When raw == '-', read from sys.stdin."""
 
     def _parse(self, raw: str):
-        from app.cli.core.sample_input import parse_sample_input
+        from serveasy.cli.core.sample_input import parse_sample_input
         return parse_sample_input(raw)
 
     def test_stdin_json_array(self):
         with patch("sys.stdin", new_callable=lambda: io.StringIO("[1, 2, 3]")):
             # Need to patch at the module level where it's used
-            with patch("app.cli.core.sample_input.sys") as mock_sys:
+            with patch("serveasy.cli.core.sample_input.sys") as mock_sys:
                 mock_sys.stdin.read.return_value = "[1, 2, 3]\n"
                 result = self._parse("-")
         assert result == [1, 2, 3]
 
     def test_stdin_json_object(self):
-        with patch("app.cli.core.sample_input.sys") as mock_sys:
+        with patch("serveasy.cli.core.sample_input.sys") as mock_sys:
             mock_sys.stdin.read.return_value = '{"text": "hello"}\n'
             result = self._parse("-")
         assert result == {"text": "hello"}
 
     def test_stdin_plain_text(self):
-        with patch("app.cli.core.sample_input.sys") as mock_sys:
+        with patch("serveasy.cli.core.sample_input.sys") as mock_sys:
             mock_sys.stdin.read.return_value = "this movie was great\n"
             result = self._parse("-")
         assert result == "this movie was great"
 
     def test_stdin_empty(self):
-        with patch("app.cli.core.sample_input.sys") as mock_sys:
+        with patch("serveasy.cli.core.sample_input.sys") as mock_sys:
             mock_sys.stdin.read.return_value = ""
             result = self._parse("-")
         assert result == ""
 
     def test_stdin_whitespace_stripped(self):
-        with patch("app.cli.core.sample_input.sys") as mock_sys:
+        with patch("serveasy.cli.core.sample_input.sys") as mock_sys:
             mock_sys.stdin.read.return_value = "  [1, 2, 3]  \n"
             result = self._parse("-")
         assert result == [1, 2, 3]
@@ -360,7 +360,7 @@ class TestEdgeCases:
     """Edge cases and priority ordering."""
 
     def _parse(self, raw: str):
-        from app.cli.core.sample_input import parse_sample_input
+        from serveasy.cli.core.sample_input import parse_sample_input
         return parse_sample_input(raw)
 
     def test_literal_at_sign_in_text_that_is_not_file(self):
@@ -371,7 +371,7 @@ class TestEdgeCases:
 
     def test_literal_dash_means_stdin_not_string(self):
         """'-' should always trigger stdin read, not be treated as a string."""
-        with patch("app.cli.core.sample_input.sys") as mock_sys:
+        with patch("serveasy.cli.core.sample_input.sys") as mock_sys:
             mock_sys.stdin.read.return_value = "piped content"
             result = self._parse("-")
         assert result == "piped content"
@@ -418,7 +418,7 @@ class TestDeployIntegration:
     """deploy.py _parse_sample_input should handle all multi-modal inputs."""
 
     def _parse(self, raw: str):
-        from app.cli.commands.deploy import _parse_sample_input
+        from serveasy.cli.commands.deploy import _parse_sample_input
         return _parse_sample_input(raw)
 
     def test_deploy_inline_json_still_works(self):
@@ -442,7 +442,7 @@ class TestDeployIntegration:
         assert result == content
 
     def test_deploy_stdin(self):
-        with patch("app.cli.core.sample_input.sys") as mock_sys:
+        with patch("serveasy.cli.core.sample_input.sys") as mock_sys:
             mock_sys.stdin.read.return_value = '{"input": "from pipe"}'
             result = self._parse("-")
         assert result == {"input": "from pipe"}
@@ -461,7 +461,7 @@ class TestFixIntegration:
     """fix.py _parse_sample_input should handle all multi-modal inputs."""
 
     def _parse(self, raw: str):
-        from app.cli.commands.fix import _parse_sample_input
+        from serveasy.cli.commands.fix import _parse_sample_input
         return _parse_sample_input(raw)
 
     def test_fix_inline_json_still_works(self):
@@ -484,7 +484,7 @@ class TestFixIntegration:
         assert isinstance(result, bytes)
 
     def test_fix_stdin(self):
-        with patch("app.cli.core.sample_input.sys") as mock_sys:
+        with patch("serveasy.cli.core.sample_input.sys") as mock_sys:
             mock_sys.stdin.read.return_value = "fix input from pipe"
             result = self._parse("-")
         assert result == "fix input from pipe"
@@ -503,7 +503,7 @@ class TestValidationLoopWithFileInput:
     """The validation loop should pass file contents to validate_pipeline."""
 
     def _make_meta(self):
-        from app.cli.core.inspector import ArtifactMetadata
+        from serveasy.cli.core.inspector import ArtifactMetadata
         return ArtifactMetadata(
             framework="sklearn", class_name="Model", class_hierarchy=[],
             input_hint="x", output_hint="y", feature_count=None,
@@ -512,20 +512,20 @@ class TestValidationLoopWithFileInput:
         )
 
     def _make_answers(self, sample_input):
-        from app.cli.core.prompts import DeployAnswers
+        from serveasy.cli.core.prompts import DeployAnswers
         return DeployAnswers(
             name="m", version="v1", device="cpu",
             routing="static", sample_input=sample_input,
         )
 
     def _make_code(self):
-        from app.cli.core.agent import GeneratedCode
+        from serveasy.cli.core.agent import GeneratedCode
         return GeneratedCode(load_body="", predict_body="", raw="")
 
     def test_file_reference_is_resolved_before_validate(self, tmp_path):
         """When sample_input is '@file.json', validate_pipeline gets parsed JSON."""
-        from app.cli.commands.deploy import _run_validation_loop
-        from app.cli.core.validator import ValidationResult
+        from serveasy.cli.commands.deploy import _run_validation_loop
+        from serveasy.cli.core.validator import ValidationResult
 
         # Create the sample input file
         f = tmp_path / "test_payload.json"
@@ -537,9 +537,9 @@ class TestValidationLoopWithFileInput:
             received.append(sample_input)
             return ValidationResult(success=True, output="ok")
 
-        with patch("app.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
-             patch("app.cli.commands.deploy.build_definition_source", return_value=""), \
-             patch("app.cli.commands.deploy.console"):
+        with patch("serveasy.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
+             patch("serveasy.cli.commands.deploy.build_definition_source", return_value=""), \
+             patch("serveasy.cli.commands.deploy.console"):
             _run_validation_loop(
                 self._make_meta(),
                 self._make_answers(f"@{f}"),
@@ -551,8 +551,8 @@ class TestValidationLoopWithFileInput:
 
     def test_binary_file_reference_passes_bytes_to_validate(self, tmp_path):
         """When sample_input is '@image.png', validate_pipeline gets bytes."""
-        from app.cli.commands.deploy import _run_validation_loop
-        from app.cli.core.validator import ValidationResult
+        from serveasy.cli.commands.deploy import _run_validation_loop
+        from serveasy.cli.core.validator import ValidationResult
 
         f = tmp_path / "test.png"
         content = b"\x89PNG\r\n\x1a\n" + b"\x00" * 50
@@ -564,9 +564,9 @@ class TestValidationLoopWithFileInput:
             received.append(sample_input)
             return ValidationResult(success=True, output="ok")
 
-        with patch("app.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
-             patch("app.cli.commands.deploy.build_definition_source", return_value=""), \
-             patch("app.cli.commands.deploy.console"):
+        with patch("serveasy.cli.commands.deploy.validate_pipeline", side_effect=fake_validate), \
+             patch("serveasy.cli.commands.deploy.build_definition_source", return_value=""), \
+             patch("serveasy.cli.commands.deploy.console"):
             _run_validation_loop(
                 self._make_meta(),
                 self._make_answers(f"@{f}"),
@@ -588,8 +588,8 @@ class TestFixCommandWithFileInput:
 
     def test_fix_with_file_sample_input(self, tmp_path):
         """run_fix with --sample-input @file.json passes parsed JSON to validate."""
-        from app.cli.commands.fix import run_fix
-        from app.cli.core.validator import ValidationResult
+        from serveasy.cli.commands.fix import run_fix
+        from serveasy.cli.core.validator import ValidationResult
 
         # Create definition.py
         (tmp_path / "definition.py").write_text(
@@ -609,16 +609,16 @@ class TestFixCommandWithFileInput:
             received.append(sample_input)
             return ValidationResult(success=True, output="ok")
 
-        with patch("app.cli.commands.fix.validate_pipeline", side_effect=fake_validate), \
-             patch("app.cli.commands.fix.console"):
+        with patch("serveasy.cli.commands.fix.validate_pipeline", side_effect=fake_validate), \
+             patch("serveasy.cli.commands.fix.console"):
             run_fix(str(tmp_path), sample_input=f"@{sample_file}")
 
         assert received[0] == {"text": "test input"}
 
     def test_fix_interactive_prompt_with_at_file(self, tmp_path):
         """In interactive mode, typing @path/to/file should work too."""
-        from app.cli.commands.fix import run_fix
-        from app.cli.core.validator import ValidationResult
+        from serveasy.cli.commands.fix import run_fix
+        from serveasy.cli.core.validator import ValidationResult
 
         (tmp_path / "definition.py").write_text(
             "class _GeneratedModel:\n"
@@ -636,10 +636,10 @@ class TestFixCommandWithFileInput:
             received.append(sample_input)
             return ValidationResult(success=True, output="ok")
 
-        with patch("app.cli.commands.fix._is_interactive", return_value=True), \
+        with patch("serveasy.cli.commands.fix._is_interactive", return_value=True), \
              patch("builtins.input", return_value=f"@{sample_file}"), \
-             patch("app.cli.commands.fix.validate_pipeline", side_effect=fake_validate), \
-             patch("app.cli.commands.fix.console"):
+             patch("serveasy.cli.commands.fix.validate_pipeline", side_effect=fake_validate), \
+             patch("serveasy.cli.commands.fix.console"):
             run_fix(str(tmp_path))
 
         assert received[0] == [1, 2, 3]

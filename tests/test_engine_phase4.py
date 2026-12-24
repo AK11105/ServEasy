@@ -26,16 +26,16 @@ ADMIN_HEADERS = {"X-API-Key": "admin-key"}
 
 @pytest.fixture()
 def app_client():
-    from app.infra.jobs.sqlite_job_store import SQLiteJobStore
-    from app.services.job_service import JobService
-    from app.domain.registry.registry import ModelRegistry
-    from app.services.async_inference_service import AsyncInferenceService
-    from app.services.prediction_service import PredictionService
-    from app.services.routing_service import RoutingService
-    from app.execution.execution_policy import ExecutionPolicy
-    from app.execution.executor import InferenceExecutor
-    from app.adapters.http import deps
-    from app.adapters.http.app import create_app
+    from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
+    from serveasy.services.job_service import JobService
+    from serveasy.domain.registry.registry import ModelRegistry
+    from serveasy.services.async_inference_service import AsyncInferenceService
+    from serveasy.services.prediction_service import PredictionService
+    from serveasy.services.routing_service import RoutingService
+    from serveasy.execution.execution_policy import ExecutionPolicy
+    from serveasy.execution.executor import InferenceExecutor
+    from serveasy.adapters.http import deps
+    from serveasy.adapters.http.app import create_app
 
     real_registry = ModelRegistry()
     real_registry.warm_up()
@@ -62,7 +62,7 @@ def app_client():
     app.dependency_overrides[deps.get_async_service] = lambda: async_service
 
     # Pre-populate the module-level job store so lifespan skips re-initializing
-    # it (which would try to create app/instance/jobs.db on disk).
+    # it (which would try to create serveasy/instance/jobs.db on disk).
     # Also clear REDIS_URL so lifespan doesn't waste time on Redis retries.
     import os
     from unittest.mock import patch
@@ -83,7 +83,7 @@ class TestTracing:
     def test_get_tracer_returns_something_without_otel(self):
         """get_tracer() must not raise even when opentelemetry is absent."""
         with patch.dict("sys.modules", {"opentelemetry": None}):
-            from app.core import tracing as tr
+            from serveasy.core import tracing as tr
             # Force re-evaluation of _otel_available
             tracer = tr._NoOpTracer()
             span = tracer.start_as_current_span("test")
@@ -91,7 +91,7 @@ class TestTracing:
                 s.set_attribute("k", "v")  # must not raise
 
     def test_noop_tracer_context_manager(self):
-        from app.core.tracing import _NoOpTracer
+        from serveasy.core.tracing import _NoOpTracer
         tracer = _NoOpTracer()
         with tracer.start_as_current_span("my-span") as span:
             span.set_attribute("model", "echo")
@@ -101,7 +101,7 @@ class TestTracing:
     def test_get_tracer_returns_noop_when_otel_missing(self):
         """When opentelemetry is not installed, get_tracer returns _NoOpTracer."""
         with patch.dict("sys.modules", {"opentelemetry": None, "opentelemetry.trace": None}):
-            from app.core.tracing import _NoOpTracer, get_tracer
+            from serveasy.core.tracing import _NoOpTracer, get_tracer
             tracer = get_tracer()
             # Either a real tracer or our no-op — both must support the interface
             span = tracer.start_as_current_span("test")
@@ -110,7 +110,7 @@ class TestTracing:
     def test_setup_tracing_is_safe_without_otel(self):
         """setup_tracing() must not raise when opentelemetry is absent."""
         with patch.dict("sys.modules", {"opentelemetry": None}):
-            from app.core.tracing import setup_tracing
+            from serveasy.core.tracing import setup_tracing
             setup_tracing(app=None)  # should not raise
 
     def test_prediction_service_uses_tracer(self, app_client):
@@ -132,7 +132,7 @@ class TestTracing:
 class TestLRUEviction:
     def test_max_loaded_limits_cache_size(self):
         """With max_loaded=1, loading a second model evicts the first."""
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
 
         registry = ModelRegistry(max_loaded=1)
         registry.get("echo", "v1")
@@ -144,7 +144,7 @@ class TestLRUEviction:
 
     def test_lru_evicts_least_recently_used(self):
         """The LRU entry (oldest access) is evicted first."""
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
 
         registry = ModelRegistry(max_loaded=1)
         registry.get("echo", "v1")   # v1 is now in cache
@@ -155,7 +155,7 @@ class TestLRUEviction:
 
     def test_access_refreshes_lru_order(self):
         """Accessing v1 after v2 makes v2 the LRU candidate."""
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
 
         registry = ModelRegistry(max_loaded=1)
         registry.get("echo", "v1")
@@ -168,7 +168,7 @@ class TestLRUEviction:
 
     def test_no_limit_keeps_all_loaded(self):
         """Default (max_loaded=None) keeps all pipelines in memory."""
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
 
         registry = ModelRegistry()  # no limit
         registry.warm_up()
@@ -176,7 +176,7 @@ class TestLRUEviction:
 
     def test_eviction_is_thread_safe(self):
         """Concurrent gets with max_loaded=1 must not corrupt the cache."""
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
 
         registry = ModelRegistry(max_loaded=1)
         errors = []
@@ -204,7 +204,7 @@ class TestLRUEviction:
 class TestGracefulShutdown:
     def test_executor_shutdown_drains_futures(self):
         """InferenceExecutor.shutdown drains submitted futures before returning."""
-        from app.execution.executor import InferenceExecutor
+        from serveasy.execution.executor import InferenceExecutor
 
         executor = InferenceExecutor(device="cpu", max_workers=2)
         results = []
@@ -220,17 +220,17 @@ class TestGracefulShutdown:
 
     def test_app_lifespan_shuts_down_cleanly(self):
         """TestClient context manager exercises the full lifespan (startup + shutdown)."""
-        from app.adapters.http.app import create_app
-        from app.adapters.http import deps
+        from serveasy.adapters.http.app import create_app
+        from serveasy.adapters.http import deps
 
-        from app.infra.jobs.sqlite_job_store import SQLiteJobStore
-        from app.services.job_service import JobService
-        from app.domain.registry.registry import ModelRegistry
-        from app.services.async_inference_service import AsyncInferenceService
-        from app.services.prediction_service import PredictionService
-        from app.services.routing_service import RoutingService
-        from app.execution.execution_policy import ExecutionPolicy
-        from app.execution.executor import InferenceExecutor
+        from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
+        from serveasy.services.job_service import JobService
+        from serveasy.domain.registry.registry import ModelRegistry
+        from serveasy.services.async_inference_service import AsyncInferenceService
+        from serveasy.services.prediction_service import PredictionService
+        from serveasy.services.routing_service import RoutingService
+        from serveasy.execution.execution_policy import ExecutionPolicy
+        from serveasy.execution.executor import InferenceExecutor
 
         registry = ModelRegistry()
         registry.warm_up()
@@ -344,41 +344,41 @@ class TestHotReload:
 
 class TestSLATimeouts:
     def test_resolve_timeout_uses_request_timeout_first(self):
-        from app.services.prediction_service import _resolve_timeout
-        with patch("app.services.prediction_service.SLA_TIMEOUTS", {"echo:v1": 5.0}):
+        from serveasy.services.prediction_service import _resolve_timeout
+        with patch("serveasy.services.prediction_service.SLA_TIMEOUTS", {"echo:v1": 5.0}):
             # Explicit request timeout wins over SLA
             assert _resolve_timeout("echo", "v1", request_timeout=2.0) == 2.0
 
     def test_resolve_timeout_falls_back_to_sla(self):
-        from app.services.prediction_service import _resolve_timeout
-        with patch("app.services.prediction_service.SLA_TIMEOUTS", {"echo:v1": 5.0}):
+        from serveasy.services.prediction_service import _resolve_timeout
+        with patch("serveasy.services.prediction_service.SLA_TIMEOUTS", {"echo:v1": 5.0}):
             assert _resolve_timeout("echo", "v1", request_timeout=None) == 5.0
 
     def test_resolve_timeout_falls_back_to_global_default(self):
-        from app.services.prediction_service import _resolve_timeout
-        with patch("app.services.prediction_service.SLA_TIMEOUTS", {}):
-            with patch("app.services.prediction_service.DEFAULT_TIMEOUT_S", 10.0):
+        from serveasy.services.prediction_service import _resolve_timeout
+        with patch("serveasy.services.prediction_service.SLA_TIMEOUTS", {}):
+            with patch("serveasy.services.prediction_service.DEFAULT_TIMEOUT_S", 10.0):
                 assert _resolve_timeout("unknown", "v1", request_timeout=None) == 10.0
 
     def test_resolve_timeout_returns_none_when_no_config(self):
-        from app.services.prediction_service import _resolve_timeout
-        with patch("app.services.prediction_service.SLA_TIMEOUTS", {}):
-            with patch("app.services.prediction_service.DEFAULT_TIMEOUT_S", None):
+        from serveasy.services.prediction_service import _resolve_timeout
+        with patch("serveasy.services.prediction_service.SLA_TIMEOUTS", {}):
+            with patch("serveasy.services.prediction_service.DEFAULT_TIMEOUT_S", None):
                 assert _resolve_timeout("echo", "v1", request_timeout=None) is None
 
     def test_sla_timeout_enforced_on_slow_model(self):
         """A model that exceeds its SLA budget raises InferenceExecutionError."""
-        from app.services.prediction_service import PredictionService, InferenceExecutionError
-        from app.services.routing_service import RoutingService
-        from app.execution.execution_policy import ExecutionPolicy
-        from app.execution.executor import InferenceExecutor
-        from app.services.job_service import JobService
-        from app.infra.jobs.sqlite_job_store import SQLiteJobStore
-        from app.domain.registry.registry import ModelRegistry
-        from app.domain.pipelines.base import InferencePipeline
-        from app.domain.processing.pre import IdentityPreprocessor
-        from app.domain.processing.post import IdentityPostprocessor
-        from app.domain.models.base import BaseModel
+        from serveasy.services.prediction_service import PredictionService, InferenceExecutionError
+        from serveasy.services.routing_service import RoutingService
+        from serveasy.execution.execution_policy import ExecutionPolicy
+        from serveasy.execution.executor import InferenceExecutor
+        from serveasy.services.job_service import JobService
+        from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
+        from serveasy.domain.registry.registry import ModelRegistry
+        from serveasy.domain.pipelines.base import InferencePipeline
+        from serveasy.domain.processing.pre import IdentityPreprocessor
+        from serveasy.domain.processing.post import IdentityPostprocessor
+        from serveasy.domain.models.base import BaseModel
 
         class SlowModel(BaseModel):
             def load(self): pass
@@ -411,12 +411,12 @@ class TestSLATimeouts:
             job_service=job_service,
         )
 
-        with patch("app.services.prediction_service.SLA_TIMEOUTS", {"echo:v1": 0.1}):
+        with patch("serveasy.services.prediction_service.SLA_TIMEOUTS", {"echo:v1": 0.1}):
             with pytest.raises(InferenceExecutionError):
                 asyncio.run(service.predict("echo", "v1", "hello"))
 
     def test_sla_config_file_is_importable(self):
-        from app.config.sla import SLA_TIMEOUTS, DEFAULT_TIMEOUT_S
+        from serveasy.config.sla import SLA_TIMEOUTS, DEFAULT_TIMEOUT_S
         assert isinstance(SLA_TIMEOUTS, dict)
         # DEFAULT_TIMEOUT_S is either None or a float
         assert DEFAULT_TIMEOUT_S is None or isinstance(DEFAULT_TIMEOUT_S, float)

@@ -84,7 +84,7 @@ Source: design chat of 2026-04 (see Decisions log). The inspector should report 
 * Preprocessing then resolves in three levels: **embedded** in the artifact (preferred, nothing to configure), **built-in** (a small library), **custom** (user file). A tabular model with no preprocessing found should produce a warning, since predictions may be wrong without it.
 * The interpreter chooses components; it does not write preprocessing code. The runtime executes a declarative pipeline spec.
 
-State today: for sklearn the extractor records `pipeline_steps` only; `app/domain/processing` has base classes and an identity processor; there is no component extraction. The framework (embedded + custom) belongs in v1; a large built-in library does not.
+State today: for sklearn the extractor records `pipeline_steps` only; `serveasy/domain/processing` has base classes and an identity processor; there is no component extraction. The framework (embedded + custom) belongs in v1; a large built-in library does not.
 
 This is the same direction as the LLM proposal above (deterministic facts and templates first), so they should be one design.
 

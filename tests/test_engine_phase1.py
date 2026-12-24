@@ -20,16 +20,16 @@ AUTH_HEADERS = {"X-API-Key": "dev-key"}
 
 @pytest.fixture()
 def app_client():
-    from app.infra.jobs.sqlite_job_store import SQLiteJobStore
-    from app.services.job_service import JobService
-    from app.domain.registry.registry import ModelRegistry
-    from app.services.async_inference_service import AsyncInferenceService
-    from app.services.prediction_service import PredictionService
-    from app.services.routing_service import RoutingService
-    from app.execution.execution_policy import ExecutionPolicy
-    from app.execution.executor import InferenceExecutor
-    from app.adapters.http import deps
-    from app.adapters.http.app import create_app
+    from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
+    from serveasy.services.job_service import JobService
+    from serveasy.domain.registry.registry import ModelRegistry
+    from serveasy.services.async_inference_service import AsyncInferenceService
+    from serveasy.services.prediction_service import PredictionService
+    from serveasy.services.routing_service import RoutingService
+    from serveasy.execution.execution_policy import ExecutionPolicy
+    from serveasy.execution.executor import InferenceExecutor
+    from serveasy.adapters.http import deps
+    from serveasy.adapters.http.app import create_app
 
     real_registry = ModelRegistry()
     job_service = JobService(SQLiteJobStore(db_path=":memory:"))
@@ -57,7 +57,7 @@ def app_client():
     app.dependency_overrides[deps.get_async_service] = lambda: async_service
 
     # Pre-populate the module-level job store so lifespan skips re-initializing
-    # it (which would try to create app/instance/jobs.db on disk).
+    # it (which would try to create serveasy/instance/jobs.db on disk).
     # Also clear REDIS_URL so lifespan doesn't waste time on Redis retries.
     import os
     deps._job_store = job_service._store
@@ -71,11 +71,11 @@ def app_client():
 
 @pytest.fixture()
 def unready_app_client():
-    from app.infra.jobs.sqlite_job_store import SQLiteJobStore
-    from app.services.job_service import JobService
-    from app.adapters.http import deps
-    from app.adapters.http.app import create_app
-    from app.domain.registry.registry import ModelRegistry
+    from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
+    from serveasy.services.job_service import JobService
+    from serveasy.adapters.http import deps
+    from serveasy.adapters.http.app import create_app
+    from serveasy.domain.registry.registry import ModelRegistry
 
     mock_registry = MagicMock(spec=ModelRegistry)
     mock_registry.is_ready.return_value = False
@@ -106,40 +106,40 @@ def unready_app_client():
 
 class TestModelRegistry:
     def test_get_returns_pipeline(self):
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
         assert ModelRegistry().get("echo", "v1") is not None
 
     def test_get_same_object_on_second_call(self):
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
         r = ModelRegistry()
         assert r.get("echo", "v1") is r.get("echo", "v1")
 
     def test_get_raises_for_unknown_model(self):
-        from app.domain.registry.registry import ModelRegistry, ModelNotFoundError
+        from serveasy.domain.registry.registry import ModelRegistry, ModelNotFoundError
         with pytest.raises(ModelNotFoundError):
             ModelRegistry().get("nonexistent", "v99")
 
     def test_warm_up_sets_is_ready(self):
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
         r = ModelRegistry()
         assert not r.is_ready()
         r.warm_up()
         assert r.is_ready()
 
     def test_list_models_contains_both_versions(self):
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
         models = ModelRegistry().list_models()
         assert ("echo", "v1") in models
         assert ("echo", "v2") in models
 
     def test_different_versions_are_distinct_objects(self):
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
         r = ModelRegistry()
         assert r.get("echo", "v1") is not r.get("echo", "v2")
 
     def test_no_duplicate_builds_under_concurrency(self):
-        from app.domain.registry.registry import ModelRegistry
-        import app.domain.definitions.echo_v1 as echo_v1_mod
+        from serveasy.domain.registry.registry import ModelRegistry
+        import serveasy.domain.definitions.echo_v1 as echo_v1_mod
 
         build_count = {"n": 0}
         original_build = echo_v1_mod.build_pipeline
@@ -177,7 +177,7 @@ class TestModelRegistry:
 
 class TestExecutionPolicy:
     def _make(self, policy_map=None, default="cpu", extra=None):
-        from app.execution.execution_policy import ExecutionPolicy
+        from serveasy.execution.execution_policy import ExecutionPolicy
         executors = {"cpu": MagicMock(), **(extra or {})}
         return ExecutionPolicy(executors=executors, policy=policy_map or {}, default=default), executors
 
@@ -191,7 +191,7 @@ class TestExecutionPolicy:
         assert policy.resolve("echo", "v1") is gpu
 
     def test_unknown_executor_raises_runtime_error(self):
-        from app.execution.execution_policy import ExecutionPolicy
+        from serveasy.execution.execution_policy import ExecutionPolicy
         policy = ExecutionPolicy(
             executors={"cpu": MagicMock()},
             policy={"echo:v1": "triton"},
@@ -201,7 +201,7 @@ class TestExecutionPolicy:
             policy.resolve("echo", "v1")
 
     def test_keyboard_interrupt_propagates(self):
-        from app.execution.execution_policy import ExecutionPolicy
+        from serveasy.execution.execution_policy import ExecutionPolicy
 
         class Boom(dict):
             def __getitem__(self, key):
@@ -211,7 +211,7 @@ class TestExecutionPolicy:
             ExecutionPolicy(executors=Boom(), policy={}, default="cpu").resolve("echo", "v1")
 
     def test_system_exit_propagates(self):
-        from app.execution.execution_policy import ExecutionPolicy
+        from serveasy.execution.execution_policy import ExecutionPolicy
 
         class Boom(dict):
             def __getitem__(self, key):
@@ -344,25 +344,25 @@ class TestHTTPIntegration:
 
 class TestRateLimiter:
     def test_allows_within_limit(self):
-        from app.security.rate_limit import RateLimiter
+        from serveasy.security.rate_limit import RateLimiter
         rl = RateLimiter(rate=5, per_seconds=1)
         assert all(rl.allow("k") for _ in range(5))
 
     def test_blocks_over_limit(self):
-        from app.security.rate_limit import RateLimiter
+        from serveasy.security.rate_limit import RateLimiter
         rl = RateLimiter(rate=3, per_seconds=1)
         for _ in range(3):
             rl.allow("k")
         assert rl.allow("k") is False
 
     def test_different_keys_are_independent(self):
-        from app.security.rate_limit import RateLimiter
+        from serveasy.security.rate_limit import RateLimiter
         rl = RateLimiter(rate=1, per_seconds=1)
         assert rl.allow("a") is True
         assert rl.allow("b") is True
 
     def test_window_resets_after_expiry(self):
-        from app.security.rate_limit import RateLimiter
+        from serveasy.security.rate_limit import RateLimiter
         rl = RateLimiter(rate=1, per_seconds=1)
         rl.allow("k")
         assert rl.allow("k") is False
@@ -376,19 +376,19 @@ class TestRateLimiter:
 
 class TestAuth:
     def test_valid_key_returns_identity(self):
-        from app.security.auth import authenticate
+        from serveasy.security.auth import authenticate
         identity = authenticate("dev-key")
         assert identity is not None
         assert identity.tenant_id == "tenant_dev"
 
     def test_invalid_key_returns_none(self):
-        from app.security.auth import authenticate
+        from serveasy.security.auth import authenticate
         assert authenticate("not-real") is None
 
     def test_admin_key_has_admin_scope(self):
-        from app.security.auth import authenticate
+        from serveasy.security.auth import authenticate
         assert "admin" in authenticate("admin-key").scopes
 
     def test_dev_key_lacks_admin_scope(self):
-        from app.security.auth import authenticate
+        from serveasy.security.auth import authenticate
         assert "admin" not in authenticate("dev-key").scopes

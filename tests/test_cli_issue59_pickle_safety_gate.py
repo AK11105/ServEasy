@@ -40,7 +40,7 @@ class TestDeployAnswersAllowLoad:
     """DeployAnswers must have an allow_load: bool field."""
 
     def test_allow_load_field_exists(self):
-        from app.cli.core.prompts import DeployAnswers
+        from serveasy.cli.core.prompts import DeployAnswers
         ans = DeployAnswers(
             name="test", version="v1", device="cpu",
             routing="static", sample_input="hello",
@@ -49,7 +49,7 @@ class TestDeployAnswersAllowLoad:
         assert ans.allow_load is True
 
     def test_allow_load_defaults_to_false(self):
-        from app.cli.core.prompts import DeployAnswers
+        from serveasy.cli.core.prompts import DeployAnswers
         ans = DeployAnswers(
             name="test", version="v1", device="cpu",
             routing="static", sample_input="hello",
@@ -57,7 +57,7 @@ class TestDeployAnswersAllowLoad:
         assert ans.allow_load is False
 
     def test_allow_load_true(self):
-        from app.cli.core.prompts import DeployAnswers
+        from serveasy.cli.core.prompts import DeployAnswers
         ans = DeployAnswers(
             name="test", version="v1", device="cpu",
             routing="static", sample_input="hello",
@@ -66,7 +66,7 @@ class TestDeployAnswersAllowLoad:
         assert ans.allow_load is True
 
     def test_allow_load_false_explicit(self):
-        from app.cli.core.prompts import DeployAnswers
+        from serveasy.cli.core.prompts import DeployAnswers
         ans = DeployAnswers(
             name="test", version="v1", device="cpu",
             routing="static", sample_input="hello",
@@ -86,7 +86,7 @@ class TestCLIAllowLoadFlag:
         """--allow-load should not cause an argparse error."""
         result = subprocess.run(
             [
-                _venv_python(), "-m", "app.cli", "deploy", str(FIXTURE),
+                _venv_python(), "-m", "serveasy.cli", "deploy", str(FIXTURE),
                 "--name", "test", "--version", "v1",
                 "--device", "cpu", "--routing", "static",
                 "--sample-input", "hello",
@@ -102,12 +102,12 @@ class TestCLIAllowLoadFlag:
     def test_flag_absent_means_false(self):
         """Without --allow-load, the flag should default to False."""
         import argparse
-        from app.cli.__main__ import main
+        from serveasy.cli.__main__ import main
 
         # We test the argparse setup directly
         result = subprocess.run(
             [
-                _venv_python(), "-m", "app.cli", "deploy", str(FIXTURE),
+                _venv_python(), "-m", "serveasy.cli", "deploy", str(FIXTURE),
                 "--name", "test", "--version", "v1",
                 "--device", "cpu", "--routing", "static",
                 "--sample-input", "hello",
@@ -128,7 +128,7 @@ class TestInspectArtifactAllowLoad:
 
     def test_allow_load_true_loads_pickle(self):
         """With allow_load=True, pickle extraction proceeds normally."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=True)
         assert meta.framework == "sklearn"
         assert meta.class_name == "Pipeline"
@@ -137,7 +137,7 @@ class TestInspectArtifactAllowLoad:
 
     def test_allow_load_false_skips_layer2_for_pickle(self):
         """With allow_load=False, pickle Layer 2 is skipped."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=False)
         # Layer 0 and Layer 1 still ran
         assert meta.artifact_size_mb >= 0
@@ -147,7 +147,7 @@ class TestInspectArtifactAllowLoad:
 
     def test_allow_load_false_reports_error(self):
         """Skipping deserialization adds an error to raw_facts."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=False)
         errors = meta.raw_facts.get("errors", []) + meta.inspection_errors
         error_messages = [e.get("error", "") if isinstance(e, dict) else str(e) for e in errors]
@@ -155,7 +155,7 @@ class TestInspectArtifactAllowLoad:
 
     def test_allow_load_default_is_true_for_backward_compat(self):
         """Default behavior is allow_load=True for backward compat."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE))
         # Should still load normally (existing behavior)
         assert meta.framework == "sklearn"
@@ -171,8 +171,8 @@ class TestSafetyGateLogic:
 
     def test_pickle_format_without_allow_load_has_needs_clarification(self):
         """Pickle artifact without allow_load → deployment_readiness = needs_clarification."""
-        from app.cli.core.inspector import inspect_artifact
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         meta = inspect_artifact(str(FIXTURE), allow_load=False)
         spec = build_deployment_spec(meta.raw_facts)
@@ -180,8 +180,8 @@ class TestSafetyGateLogic:
 
     def test_pickle_format_with_allow_load_can_be_ready(self):
         """Pickle artifact with allow_load=True can reach 'ready' status."""
-        from app.cli.core.inspector import inspect_artifact
-        from app.cli.core.spec_builder import build_deployment_spec
+        from serveasy.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.spec_builder import build_deployment_spec
 
         meta = inspect_artifact(str(FIXTURE), allow_load=True)
         spec = build_deployment_spec(meta.raw_facts)
@@ -189,7 +189,7 @@ class TestSafetyGateLogic:
 
     def test_joblib_format_without_allow_load_also_gated(self, tmp_path):
         """Joblib is stored via pickle — also gated."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
 
         # Create a .joblib file
         import joblib
@@ -218,7 +218,7 @@ class TestSafetyGateLogic:
         p = tmp_path / "model.onnx"
         onnx.save(model, str(p))
 
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(p), allow_load=False)
         # ONNX extraction should proceed — not gated
         assert meta.framework == "onnx"
@@ -230,7 +230,7 @@ class TestSafetyGateLogic:
         p = tmp_path / "model.pt"
         torch.save(sd, str(p))
 
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(p), allow_load=False)
         # PyTorch extraction uses weights_only=True — safe
         assert meta.framework == "pytorch"
@@ -244,7 +244,7 @@ class TestSafetyGateLogic:
         p = tmp_path / "model.safetensors"
         save_file({"w": torch.zeros(4)}, str(p))
 
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(p), allow_load=False)
         assert meta.framework in ("safetensors", "pytorch")
 
@@ -253,7 +253,7 @@ class TestSafetyGateLogic:
 
         The spec says: inspection_mode == 'loaded' requires artifact ≤ 100 MB.
         """
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
 
         # Create a minimal pickle that claims to be > 100 MB
         # We test the SIZE check by creating a real file... but that's too large.
@@ -273,7 +273,7 @@ class TestSafetyDict:
     """Every artifact output must contain a safety dict."""
 
     def test_pickle_has_safety_dict(self):
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=True)
         safety = meta.raw_facts.get("safety")
         assert safety is not None
@@ -281,13 +281,13 @@ class TestSafetyDict:
         assert "execution_risk" in safety
 
     def test_pickle_deserialization_risk_is_high(self):
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=True)
         assert meta.raw_facts["safety"]["deserialization_risk"] == "high"
 
     def test_pickle_without_allow_load_still_has_safety(self):
         """Safety dict is present even when deserialization is skipped."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=False)
         safety = meta.raw_facts.get("safety")
         assert safety is not None
@@ -305,7 +305,7 @@ class TestSafetyDict:
         p = tmp_path / "model.onnx"
         onnx.save(model, str(p))
 
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(p))
         safety = meta.raw_facts.get("safety")
         assert safety is not None
@@ -318,7 +318,7 @@ class TestSafetyDict:
         p = tmp_path / "model.pt"
         torch.save(sd, str(p))
 
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(p))
         safety = meta.raw_facts.get("safety")
         assert safety is not None
@@ -327,13 +327,13 @@ class TestSafetyDict:
 
     def test_safety_dict_structure(self):
         """Safety dict has exactly the specified keys."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=True)
         safety = meta.raw_facts.get("safety")
         assert set(safety.keys()) == {"deserialization_risk", "execution_risk"}
 
     def test_safety_dict_values_are_valid_levels(self):
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=True)
         safety = meta.raw_facts["safety"]
         valid_levels = {"none", "low", "medium", "high"}
@@ -352,7 +352,7 @@ class TestDeployIntegration:
         """Dry run without --allow-load should still complete (metadata-only)."""
         result = subprocess.run(
             [
-                _venv_python(), "-m", "app.cli", "deploy", str(FIXTURE),
+                _venv_python(), "-m", "serveasy.cli", "deploy", str(FIXTURE),
                 "--name", "test", "--version", "v1",
                 "--device", "cpu", "--routing", "static",
                 "--sample-input", "hello",
@@ -366,7 +366,7 @@ class TestDeployIntegration:
         """With --allow-load, full metadata is shown."""
         result = subprocess.run(
             [
-                _venv_python(), "-m", "app.cli", "deploy", str(FIXTURE),
+                _venv_python(), "-m", "serveasy.cli", "deploy", str(FIXTURE),
                 "--name", "test", "--version", "v1",
                 "--device", "cpu", "--routing", "static",
                 "--sample-input", "hello",
@@ -383,7 +383,7 @@ class TestDeployIntegration:
         """Without --allow-load, output should indicate deserialization was skipped."""
         result = subprocess.run(
             [
-                _venv_python(), "-m", "app.cli", "deploy", str(FIXTURE),
+                _venv_python(), "-m", "serveasy.cli", "deploy", str(FIXTURE),
                 "--name", "test", "--version", "v1",
                 "--device", "cpu", "--routing", "static",
                 "--sample-input", "hello",
@@ -409,20 +409,20 @@ class TestBackwardCompatibility:
 
     def test_inspect_artifact_no_kwargs_still_works(self):
         """Calling inspect_artifact with only path still works (default allow_load=True)."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE))
         assert meta.framework == "sklearn"
         assert meta.class_name == "Pipeline"
 
     def test_inspect_artifact_with_framework_hint_still_works(self):
         """Framework hint still works alongside allow_load."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), framework_hint="sklearn", allow_load=True)
         assert meta.framework == "sklearn"
 
     def test_deploy_answers_existing_fields_unchanged(self):
         """Existing fields on DeployAnswers still work."""
-        from app.cli.core.prompts import DeployAnswers
+        from serveasy.cli.core.prompts import DeployAnswers
         ans = DeployAnswers(
             name="sentiment", version="v1", device="cpu",
             routing="static", sample_input="test",
@@ -437,7 +437,7 @@ class TestBackwardCompatibility:
         """The existing dry-run pattern must still work."""
         result = subprocess.run(
             [
-                _venv_python(), "-m", "app.cli", "deploy", str(FIXTURE),
+                _venv_python(), "-m", "serveasy.cli", "deploy", str(FIXTURE),
                 "--name", "sentiment", "--version", "v1",
                 "--device", "cpu", "--routing", "static",
                 "--sample-input", "great movie",
@@ -457,24 +457,24 @@ class TestArtifactMetadataSafety:
 
     def test_safety_in_raw_facts(self):
         """Safety dict is part of raw_facts (available to spec_builder and LLM)."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=True)
         assert "safety" in meta.raw_facts
 
     def test_deserialization_skipped_field_when_gated(self):
         """When gated, raw_facts contains deserialization_skipped=True."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=False)
         assert meta.raw_facts.get("deserialization_skipped") is True
 
     def test_inspection_mode_loaded_for_small_pickle(self):
         """Small pickle file has inspection_mode='loaded' when allowed."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=True)
         assert meta.raw_facts.get("inspection_mode") == "loaded"
 
     def test_inspection_mode_metadata_only_when_gated(self):
         """Gated pickle has inspection_mode='metadata_only'."""
-        from app.cli.core.inspector import inspect_artifact
+        from serveasy.cli.core.inspector import inspect_artifact
         meta = inspect_artifact(str(FIXTURE), allow_load=False)
         assert meta.raw_facts.get("inspection_mode") == "metadata_only"

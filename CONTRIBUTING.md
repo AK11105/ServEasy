@@ -27,8 +27,8 @@ Check the [issue tracker](https://github.com/AK11105/ServEasy/issues) for open i
 These invariants must be preserved:
 
 - No upward imports — dependency direction is `domain → services → adapters`
-- No HTTP imports outside `app/adapters/`
-- No storage SDK imports outside `app/infra/`
+- No HTTP imports outside `serveasy/adapters/`
+- No storage SDK imports outside `serveasy/infra/`
 - Every new inference path must create a `Job` record
 
 See [How it works](https://ak11105.github.io/ServEasy/how-it-works.html) for full details.
@@ -39,10 +39,10 @@ See [Serve a model](https://ak11105.github.io/ServEasy/serve-a-model.html).
 
 ## Adding an Execution Backend
 
-1. Subclass `BaseExecutor` in `app/execution/`
+1. Subclass `BaseExecutor` in `serveasy/execution/`
 2. Implement `submit()` and `submit_background()`
-3. Register in `app/adapters/http/deps.py`
-4. Add the policy value to `app/config/execution.py`
+3. Register in `serveasy/adapters/http/deps.py`
+4. Add the policy value to `serveasy/config/execution.py`
 
 ## Documentation
 

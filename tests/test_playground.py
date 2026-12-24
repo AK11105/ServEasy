@@ -27,16 +27,16 @@ AUTH_HEADERS = {"X-API-Key": "dev-key"}
 @pytest.fixture()
 def app_client():
     """Full app with playground mounted, wired to in-memory stores."""
-    from app.infra.jobs.sqlite_job_store import SQLiteJobStore
-    from app.services.job_service import JobService
-    from app.domain.registry.registry import ModelRegistry
-    from app.services.async_inference_service import AsyncInferenceService
-    from app.services.prediction_service import PredictionService
-    from app.services.routing_service import RoutingService
-    from app.execution.execution_policy import ExecutionPolicy
-    from app.execution.executor import InferenceExecutor
-    from app.adapters.http import deps
-    from app.adapters.http.app import create_app
+    from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
+    from serveasy.services.job_service import JobService
+    from serveasy.domain.registry.registry import ModelRegistry
+    from serveasy.services.async_inference_service import AsyncInferenceService
+    from serveasy.services.prediction_service import PredictionService
+    from serveasy.services.routing_service import RoutingService
+    from serveasy.execution.execution_policy import ExecutionPolicy
+    from serveasy.execution.executor import InferenceExecutor
+    from serveasy.adapters.http import deps
+    from serveasy.adapters.http.app import create_app
 
     real_registry = ModelRegistry()
     job_service = JobService(SQLiteJobStore(db_path=":memory:"))
@@ -80,7 +80,7 @@ def app_client():
 class TestStaticFilesExist:
     """Verify the static playground assets are present in the expected location."""
 
-    STATIC_DIR = Path(__file__).parent.parent / "app" / "static" / "playground"
+    STATIC_DIR = Path(__file__).parent.parent / "serveasy" / "static" / "playground"
 
     def test_static_directory_exists(self):
         assert self.STATIC_DIR.is_dir(), f"Missing: {self.STATIC_DIR}"

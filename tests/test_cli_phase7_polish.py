@@ -28,22 +28,22 @@ def _venv_python() -> str:
 
 def test_dry_run_writes_nothing(monkeypatch):
     """--dry-run runs validation but never calls write_deployment."""
-    from app.cli.commands.deploy import run_deploy
-    from app.cli.core.agent import GeneratedCode
+    from serveasy.cli.commands.deploy import run_deploy
+    from serveasy.cli.core.agent import GeneratedCode
 
     good_load = f"def load(self) -> None:\n    import joblib\n    self._model = joblib.load(r'{FIXTURE}')"
     good_predict = "def predict(self, x):\n    return int(self._model.predict([x])[0])"
     good_code = GeneratedCode(load_body=good_load, predict_body=good_predict, raw="")
 
-    monkeypatch.setattr("app.cli.commands.deploy._is_interactive", lambda: False)
-    monkeypatch.setattr("app.cli.commands.deploy.generate", lambda meta, dest, **kw: good_code)
+    monkeypatch.setattr("serveasy.cli.commands.deploy._is_interactive", lambda: False)
+    monkeypatch.setattr("serveasy.cli.commands.deploy.generate", lambda meta, dest, **kw: good_code)
 
     write_called = {"called": False}
 
     def fake_write(*args, **kwargs):
         write_called["called"] = True
 
-    monkeypatch.setattr("app.cli.core.writer.write_deployment", fake_write)
+    monkeypatch.setattr("serveasy.cli.core.writer.write_deployment", fake_write)
 
     run_deploy(
         str(FIXTURE),
@@ -59,7 +59,7 @@ def test_dry_run_flag_via_subprocess():
     """--dry-run flag is accepted and exits 0 (no LLM needed — mocked via env)."""
     result = subprocess.run(
         [
-            _venv_python(), "-m", "app.cli", "deploy", str(FIXTURE),
+            _venv_python(), "-m", "serveasy.cli", "deploy", str(FIXTURE),
             "--name", "sentiment", "--version", "v99",
             "--device", "cpu", "--routing", "static",
             "--sample-input", "great movie",
@@ -79,7 +79,7 @@ def test_dry_run_flag_via_subprocess():
 
 def test_missing_artifact_error_message():
     result = subprocess.run(
-        [_venv_python(), "-m", "app.cli", "deploy", "no_such_file.pkl",
+        [_venv_python(), "-m", "serveasy.cli", "deploy", "no_such_file.pkl",
          "--name", "x", "--version", "v1", "--device", "cpu",
          "--routing", "static", "--sample-input", "test"],
         capture_output=True, text=True, cwd=str(ROOT),
@@ -92,9 +92,9 @@ def test_pytorch_framework_error_message(monkeypatch):
     """Phase 8: PyTorch is no longer rejected — it proceeds to LLM generation.
     Without a GROQ key the deploy exits, but NOT with the old 'not supported' message.
     """
-    from app.cli.commands.deploy import run_deploy
-    from app.cli.core.inspector import ArtifactMetadata
-    from app.cli.core.agent import GeneratedCode
+    from serveasy.cli.commands.deploy import run_deploy
+    from serveasy.cli.core.inspector import ArtifactMetadata
+    from serveasy.cli.core.agent import GeneratedCode
 
     pytorch_meta = ArtifactMetadata(
         framework="pytorch", class_name="MyNet",
@@ -103,8 +103,8 @@ def test_pytorch_framework_error_message(monkeypatch):
         artifact_path=str(FIXTURE), artifact_size_mb=1.0,
         extra={},
     )
-    monkeypatch.setattr("app.cli.commands.deploy._is_interactive", lambda: False)
-    monkeypatch.setattr("app.cli.commands.deploy.inspect_artifact", lambda p, **kw: pytorch_meta)
+    monkeypatch.setattr("serveasy.cli.commands.deploy._is_interactive", lambda: False)
+    monkeypatch.setattr("serveasy.cli.commands.deploy.inspect_artifact", lambda p, **kw: pytorch_meta)
 
     # Simulate LLM generating code that always fails validation → scaffold fallback
     bad_code = GeneratedCode(
@@ -112,13 +112,13 @@ def test_pytorch_framework_error_message(monkeypatch):
         predict_body="def predict(self, x):\n    raise RuntimeError('bad')",
         raw="",
     )
-    monkeypatch.setattr("app.cli.commands.deploy.generate", lambda m, d, **kw: bad_code)
-    monkeypatch.setattr("app.cli.commands.deploy.fix", lambda code, err, **kw: bad_code)
+    monkeypatch.setattr("serveasy.cli.commands.deploy.generate", lambda m, d, **kw: bad_code)
+    monkeypatch.setattr("serveasy.cli.commands.deploy.fix", lambda code, err, **kw: bad_code)
 
     scaffold_called = {"called": False}
     def fake_scaffold(*args, **kwargs):
         scaffold_called["called"] = True
-    monkeypatch.setattr("app.cli.core.writer.write_scaffold", fake_scaffold)
+    monkeypatch.setattr("serveasy.cli.core.writer.write_scaffold", fake_scaffold)
 
     # Should NOT raise SystemExit — falls back to scaffold
     run_deploy(
@@ -132,8 +132,8 @@ def test_pytorch_framework_error_message(monkeypatch):
 def test_missing_groq_key_error_message(monkeypatch):
     """Missing GROQ_API_KEY produces a clear error, not a traceback."""
     import os
-    from app.cli.commands.deploy import run_deploy
-    from app.cli.core.inspector import ArtifactMetadata
+    from serveasy.cli.commands.deploy import run_deploy
+    from serveasy.cli.core.inspector import ArtifactMetadata
 
     meta = ArtifactMetadata(
         framework="sklearn", class_name="Pipeline",
@@ -142,8 +142,8 @@ def test_missing_groq_key_error_message(monkeypatch):
         feature_count=None, class_labels=[0, 1],
         artifact_path=str(FIXTURE), artifact_size_mb=1.5,
     )
-    monkeypatch.setattr("app.cli.commands.deploy._is_interactive", lambda: False)
-    monkeypatch.setattr("app.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
+    monkeypatch.setattr("serveasy.cli.commands.deploy._is_interactive", lambda: False)
+    monkeypatch.setattr("serveasy.cli.commands.deploy.inspect_artifact", lambda p, **kw: meta)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
 
     with pytest.raises(SystemExit):
@@ -159,7 +159,7 @@ def test_missing_groq_key_error_message(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_dry_run_flag_registered():
-    from app.cli.__main__ import main
+    from serveasy.cli.__main__ import main
     with patch.object(sys, "argv", ["serveasy", "deploy", "--help"]):
         with pytest.raises(SystemExit) as exc:
             main()

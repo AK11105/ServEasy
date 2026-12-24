@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from app.cli.core.inspector import ArtifactMetadata
-from app.cli.core.prompts import DeployAnswers
-from app.cli.core.writer import write_scaffold
+from serveasy.cli.core.inspector import ArtifactMetadata
+from serveasy.cli.core.prompts import DeployAnswers
+from serveasy.cli.core.writer import write_scaffold
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
 

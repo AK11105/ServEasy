@@ -26,16 +26,16 @@ AUTH_HEADERS = {"X-API-Key": "dev-key"}
 
 @pytest.fixture()
 def app_client():
-    from app.infra.jobs.sqlite_job_store import SQLiteJobStore
-    from app.services.job_service import JobService
-    from app.domain.registry.registry import ModelRegistry
-    from app.services.async_inference_service import AsyncInferenceService
-    from app.services.prediction_service import PredictionService
-    from app.services.routing_service import RoutingService
-    from app.execution.execution_policy import ExecutionPolicy
-    from app.execution.executor import InferenceExecutor
-    from app.adapters.http import deps
-    from app.adapters.http.app import create_app
+    from serveasy.infra.jobs.sqlite_job_store import SQLiteJobStore
+    from serveasy.services.job_service import JobService
+    from serveasy.domain.registry.registry import ModelRegistry
+    from serveasy.services.async_inference_service import AsyncInferenceService
+    from serveasy.services.prediction_service import PredictionService
+    from serveasy.services.routing_service import RoutingService
+    from serveasy.execution.execution_policy import ExecutionPolicy
+    from serveasy.execution.executor import InferenceExecutor
+    from serveasy.adapters.http import deps
+    from serveasy.adapters.http.app import create_app
 
     real_registry = ModelRegistry()
     real_registry.warm_up()
@@ -62,7 +62,7 @@ def app_client():
     app.dependency_overrides[deps.get_async_service] = lambda: async_service
 
     # Pre-populate the module-level job store so lifespan skips re-initializing
-    # it (which would try to create app/instance/jobs.db on disk).
+    # it (which would try to create serveasy/instance/jobs.db on disk).
     # Also clear REDIS_URL so lifespan doesn't waste time on Redis retries.
     deps._job_store = job_service._store
     try:
@@ -79,7 +79,7 @@ def app_client():
 
 class TestLocalModelLoader:
     def test_returns_path_when_directory_exists(self):
-        from app.domain.loading.local_loader import LocalModelLoader
+        from serveasy.domain.loading.local_loader import LocalModelLoader
         with tempfile.TemporaryDirectory() as tmp:
             artifact_dir = Path(tmp) / "mymodel" / "v1"
             artifact_dir.mkdir(parents=True)
@@ -88,33 +88,33 @@ class TestLocalModelLoader:
             assert result == artifact_dir
 
     def test_raises_when_directory_missing(self):
-        from app.domain.loading.local_loader import LocalModelLoader
+        from serveasy.domain.loading.local_loader import LocalModelLoader
         with tempfile.TemporaryDirectory() as tmp:
             loader = LocalModelLoader(root=tmp)
             with pytest.raises(FileNotFoundError):
                 loader.load("ghost", "v99")
 
     def test_loader_is_subclass_of_base(self):
-        from app.domain.loading.base import ModelLoader
-        from app.domain.loading.local_loader import LocalModelLoader
+        from serveasy.domain.loading.base import ModelLoader
+        from serveasy.domain.loading.local_loader import LocalModelLoader
         assert issubclass(LocalModelLoader, ModelLoader)
 
 
 class TestS3ModelLoader:
     def test_loader_is_subclass_of_base(self):
-        from app.domain.loading.base import ModelLoader
-        from app.domain.loading.s3_loader import S3ModelLoader
+        from serveasy.domain.loading.base import ModelLoader
+        from serveasy.domain.loading.s3_loader import S3ModelLoader
         assert issubclass(S3ModelLoader, ModelLoader)
 
     def test_raises_when_boto3_missing(self):
-        from app.domain.loading.s3_loader import S3ModelLoader
+        from serveasy.domain.loading.s3_loader import S3ModelLoader
         loader = S3ModelLoader(bucket="my-bucket")
         with patch.dict("sys.modules", {"boto3": None}):
             with pytest.raises((RuntimeError, ImportError)):
                 loader.load("model", "v1")
 
     def test_downloads_objects_to_temp_dir(self):
-        from app.domain.loading.s3_loader import S3ModelLoader
+        from serveasy.domain.loading.s3_loader import S3ModelLoader
 
         mock_boto3 = MagicMock()
         mock_s3 = MagicMock()
@@ -140,16 +140,16 @@ class TestS3ModelLoader:
 
 class TestAutoDiscovery:
     def test_discovers_definition_from_models_dir(self):
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
 
         with tempfile.TemporaryDirectory() as tmp:
             defn_dir = Path(tmp) / "sentiment" / "v1"
             defn_dir.mkdir(parents=True)
             (defn_dir / "definition.py").write_text(
-                "from app.domain.pipelines import InferencePipeline\n"
-                "from app.domain.processing.pre import IdentityPreprocessor\n"
-                "from app.domain.processing.post import IdentityPostprocessor\n"
-                "from app.domain.models.echo_model import EchoModel\n"
+                "from serveasy.domain.pipelines import InferencePipeline\n"
+                "from serveasy.domain.processing.pre import IdentityPreprocessor\n"
+                "from serveasy.domain.processing.post import IdentityPostprocessor\n"
+                "from serveasy.domain.models.echo_model import EchoModel\n"
                 "MODEL_NAME = 'sentiment'\n"
                 "MODEL_VERSION = 'v1'\n"
                 "def build_pipeline():\n"
@@ -164,7 +164,7 @@ class TestAutoDiscovery:
             assert pipeline.run("hello") == "hello"
 
     def test_malformed_definition_is_skipped(self):
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
 
         with tempfile.TemporaryDirectory() as tmp:
             defn_dir = Path(tmp) / "broken" / "v1"
@@ -176,16 +176,16 @@ class TestAutoDiscovery:
 
     def test_discovered_definition_overrides_builtin(self):
         """A discovered echo:v1 replaces the built-in one."""
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
 
         with tempfile.TemporaryDirectory() as tmp:
             defn_dir = Path(tmp) / "echo" / "v1"
             defn_dir.mkdir(parents=True)
             (defn_dir / "definition.py").write_text(
-                "from app.domain.pipelines import InferencePipeline\n"
-                "from app.domain.processing.pre import IdentityPreprocessor\n"
-                "from app.domain.processing.post import IdentityPostprocessor\n"
-                "from app.domain.models.echo_model import EchoModel\n"
+                "from serveasy.domain.pipelines import InferencePipeline\n"
+                "from serveasy.domain.processing.pre import IdentityPreprocessor\n"
+                "from serveasy.domain.processing.post import IdentityPostprocessor\n"
+                "from serveasy.domain.models.echo_model import EchoModel\n"
                 "MODEL_NAME = 'echo'\n"
                 "MODEL_VERSION = 'v1'\n"
                 "MARKER = 'discovered'\n"
@@ -200,7 +200,7 @@ class TestAutoDiscovery:
             assert registry.list_models().count(("echo", "v1")) == 1
 
     def test_empty_models_dir_uses_builtins_only(self):
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
 
         with tempfile.TemporaryDirectory() as tmp:
             registry = ModelRegistry(models_dir=tmp)
@@ -209,7 +209,7 @@ class TestAutoDiscovery:
             assert ("echo", "v2") in models
 
     def test_nonexistent_models_dir_uses_builtins_only(self):
-        from app.domain.registry.registry import ModelRegistry
+        from serveasy.domain.registry.registry import ModelRegistry
 
         registry = ModelRegistry(models_dir="/nonexistent/path/xyz")
         assert ("echo", "v1") in registry.list_models()
@@ -218,7 +218,7 @@ class TestAutoDiscovery:
         """A model written to models_dir after the registry was constructed
         (e.g. `serveasy deploy` while the server is already running)
         must become available via reload(), not just a restart."""
-        from app.domain.registry.registry import ModelRegistry, ModelNotFoundError
+        from serveasy.domain.registry.registry import ModelRegistry, ModelNotFoundError
 
         with tempfile.TemporaryDirectory() as tmp:
             registry = ModelRegistry(models_dir=tmp)
@@ -227,10 +227,10 @@ class TestAutoDiscovery:
             defn_dir = Path(tmp) / "late" / "v1"
             defn_dir.mkdir(parents=True)
             (defn_dir / "definition.py").write_text(
-                "from app.domain.pipelines import InferencePipeline\n"
-                "from app.domain.processing.pre import IdentityPreprocessor\n"
-                "from app.domain.processing.post import IdentityPostprocessor\n"
-                "from app.domain.models.echo_model import EchoModel\n"
+                "from serveasy.domain.pipelines import InferencePipeline\n"
+                "from serveasy.domain.processing.pre import IdentityPreprocessor\n"
+                "from serveasy.domain.processing.post import IdentityPostprocessor\n"
+                "from serveasy.domain.models.echo_model import EchoModel\n"
                 "MODEL_NAME = 'late'\n"
                 "MODEL_VERSION = 'v1'\n"
                 "def build_pipeline():\n"
@@ -256,7 +256,7 @@ class TestAutoDiscovery:
 
 class TestPerTenantMetrics:
     def test_predict_records_tenant_label(self, app_client):
-        from app.core.metrics import INFERENCE_REQUESTS
+        from serveasy.core.metrics import INFERENCE_REQUESTS
         client, _, _ = app_client
 
         before = INFERENCE_REQUESTS.labels("echo", "v1", "tenant_dev")._value.get()
@@ -269,7 +269,7 @@ class TestPerTenantMetrics:
         assert after > before
 
     def test_different_tenants_have_independent_counters(self, app_client):
-        from app.core.metrics import INFERENCE_REQUESTS
+        from serveasy.core.metrics import INFERENCE_REQUESTS
         client, _, _ = app_client
 
         before_dev = INFERENCE_REQUESTS.labels("echo", "v1", "tenant_dev")._value.get()
@@ -290,7 +290,7 @@ class TestPerTenantMetrics:
 
 class TestPerTenantRateLimit:
     def test_rate_limit_keys_on_tenant_id(self):
-        from app.security.rate_limit import RateLimiter
+        from serveasy.security.rate_limit import RateLimiter
 
         limiter = RateLimiter(rate=2, per_seconds=10)
         assert limiter.allow("tenant_a")
@@ -300,8 +300,8 @@ class TestPerTenantRateLimit:
 
     def test_middleware_uses_tenant_id_not_api_key(self, app_client):
         """Two different API keys for the same tenant share the rate bucket."""
-        from app.security.rate_limit import RateLimiter
-        from app.adapters.http.middleware import rate_limit as rl_module
+        from serveasy.security.rate_limit import RateLimiter
+        from serveasy.adapters.http.middleware import rate_limit as rl_module
 
         # Replace the /predict limiter with a tight one (1 req / 60s)
         tight = RateLimiter(rate=1, per_seconds=60)
@@ -335,36 +335,36 @@ class TestPerTenantRateLimit:
 
 class TestBaseExecutor:
     def test_inference_executor_is_subclass(self):
-        from app.execution.base import BaseExecutor
-        from app.execution.executor import InferenceExecutor
+        from serveasy.execution.base import BaseExecutor
+        from serveasy.execution.executor import InferenceExecutor
         assert issubclass(InferenceExecutor, BaseExecutor)
 
     def test_onnx_executor_is_subclass(self):
-        from app.execution.base import BaseExecutor
-        from app.execution.onnx_executor import OnnxExecutor
+        from serveasy.execution.base import BaseExecutor
+        from serveasy.execution.onnx_executor import OnnxExecutor
         assert issubclass(OnnxExecutor, BaseExecutor)
 
     def test_triton_executor_is_subclass(self):
-        from app.execution.base import BaseExecutor
-        from app.execution.triton_executor import TritonExecutor
+        from serveasy.execution.base import BaseExecutor
+        from serveasy.execution.triton_executor import TritonExecutor
         assert issubclass(TritonExecutor, BaseExecutor)
 
     def test_onnx_executor_raises_without_onnxruntime(self):
-        from app.execution.onnx_executor import OnnxExecutor
+        from serveasy.execution.onnx_executor import OnnxExecutor
         with patch.dict("sys.modules", {"onnxruntime": None}):
             with pytest.raises(RuntimeError, match="onnxruntime"):
                 OnnxExecutor()
 
     def test_triton_executor_raises_without_tritonclient(self):
-        from app.execution.triton_executor import TritonExecutor
+        from serveasy.execution.triton_executor import TritonExecutor
         with patch.dict("sys.modules", {"tritonclient": None, "tritonclient.grpc": None}):
             with pytest.raises(RuntimeError, match="tritonclient"):
                 TritonExecutor()
 
     def test_execution_policy_works_with_custom_executor(self):
         """ExecutionPolicy accepts any BaseExecutor implementation."""
-        from app.execution.base import BaseExecutor
-        from app.execution.execution_policy import ExecutionPolicy
+        from serveasy.execution.base import BaseExecutor
+        from serveasy.execution.execution_policy import ExecutionPolicy
 
         class DummyExecutor(BaseExecutor):
             def submit(self, fn, *args, timeout_s=None):
@@ -389,18 +389,18 @@ class TestBaseExecutor:
 
 class TestValidationHooks:
     def test_noop_validator_accepts_anything(self):
-        from app.domain.validation.base import NoOpValidator
+        from serveasy.domain.validation.base import NoOpValidator
         v = NoOpValidator()
         v.validate(None)
         v.validate({"any": "thing"})
         v.validate([1, 2, 3])
 
     def test_pipeline_calls_validator(self):
-        from app.domain.validation.base import BaseValidator, ValidationError
-        from app.domain.pipelines.base import InferencePipeline
-        from app.domain.processing.pre import IdentityPreprocessor
-        from app.domain.processing.post import IdentityPostprocessor
-        from app.domain.models.echo_model import EchoModel
+        from serveasy.domain.validation.base import BaseValidator, ValidationError
+        from serveasy.domain.pipelines.base import InferencePipeline
+        from serveasy.domain.processing.pre import IdentityPreprocessor
+        from serveasy.domain.processing.post import IdentityPostprocessor
+        from serveasy.domain.models.echo_model import EchoModel
 
         class RejectAll(BaseValidator):
             def validate(self, model_input):
@@ -418,11 +418,11 @@ class TestValidationHooks:
             pipeline.run("anything")
 
     def test_pipeline_passes_when_validator_accepts(self):
-        from app.domain.validation.base import NoOpValidator
-        from app.domain.pipelines.base import InferencePipeline
-        from app.domain.processing.pre import IdentityPreprocessor
-        from app.domain.processing.post import IdentityPostprocessor
-        from app.domain.models.echo_model import EchoModel
+        from serveasy.domain.validation.base import NoOpValidator
+        from serveasy.domain.pipelines.base import InferencePipeline
+        from serveasy.domain.processing.pre import IdentityPreprocessor
+        from serveasy.domain.processing.post import IdentityPostprocessor
+        from serveasy.domain.models.echo_model import EchoModel
 
         model = EchoModel()
         model.load()
@@ -435,10 +435,10 @@ class TestValidationHooks:
         assert pipeline.run("hello") == "hello"
 
     def test_pipeline_defaults_to_noop_validator(self):
-        from app.domain.pipelines.base import InferencePipeline
-        from app.domain.processing.pre import IdentityPreprocessor
-        from app.domain.processing.post import IdentityPostprocessor
-        from app.domain.models.echo_model import EchoModel
+        from serveasy.domain.pipelines.base import InferencePipeline
+        from serveasy.domain.processing.pre import IdentityPreprocessor
+        from serveasy.domain.processing.post import IdentityPostprocessor
+        from serveasy.domain.models.echo_model import EchoModel
 
         model = EchoModel()
         model.load()
@@ -451,11 +451,11 @@ class TestValidationHooks:
 
     def test_custom_range_validator(self):
         """Demonstrate a real validator: reject inputs outside [0, 1]."""
-        from app.domain.validation.base import BaseValidator, ValidationError
-        from app.domain.pipelines.base import InferencePipeline
-        from app.domain.processing.pre import IdentityPreprocessor
-        from app.domain.processing.post import IdentityPostprocessor
-        from app.domain.models.echo_model import EchoModel
+        from serveasy.domain.validation.base import BaseValidator, ValidationError
+        from serveasy.domain.pipelines.base import InferencePipeline
+        from serveasy.domain.processing.pre import IdentityPreprocessor
+        from serveasy.domain.processing.post import IdentityPostprocessor
+        from serveasy.domain.models.echo_model import EchoModel
 
         class RangeValidator(BaseValidator):
             def validate(self, x):
