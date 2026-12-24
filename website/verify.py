@@ -628,7 +628,7 @@ with TestClient(app, raise_server_exceptions=False) as c:
     assert "RELOAD 200" in out.stdout and "'edited'" in out.stdout, out.stdout + out.stderr[-400:]
 
 
-@claim("cli.gate.bypass", "KNOWN BUG: a pickle with an unrecognised extension is deserialized by the CLI inspector even without --allow-load")
+@claim("cli.gate.unknown", "A pickle with an unrecognised extension is NOT deserialized by the CLI inspector without --allow-load")
 def _():
     d = TMP / "gatecheck"
     d.mkdir()
@@ -647,7 +647,7 @@ except Exception as e:
     print("ERR", type(e).__name__)
 '''
     out = run_py(code, cwd=d)
-    assert marker.exists(), "bypass no longer reproduces; update the docs: " + out.stdout + out.stderr[-300:]
+    assert not marker.exists(), "unrecognised-extension pickle was deserialized: " + out.stdout + out.stderr[-300:]
 
 
 @claim("cli.gate.pkl", "A .pkl file is NOT deserialized during inspection unless --allow-load (or --yes) is given")
@@ -699,9 +699,9 @@ def _flags(cmd):
     return set(re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", out.stdout)) - {"--help"}
 
 
-@claim("cli.flags.deploy", "deploy accepts --name --version --device --framework --routing --sample-input --dry-run --allow-load --yes")
+@claim("cli.flags.deploy", "deploy accepts --name --version --device --framework --routing --sample-input --dry-run --allow-load --yes --ai")
 def _():
-    eq(_flags("deploy"), {"--name", "--version", "--device", "--framework", "--routing", "--sample-input", "--dry-run", "--allow-load", "--yes"})
+    eq(_flags("deploy"), {"--name", "--version", "--device", "--framework", "--routing", "--sample-input", "--dry-run", "--allow-load", "--yes", "--ai"})
 
 
 @claim("cli.flags.fix", "fix accepts --sample-input and --yes")
@@ -733,7 +733,7 @@ def _():
     assert not (d / "models").exists()
 
 
-@claim("cli.llm", "The CLI talks to Groq only (GROQ_API_KEY), default model llama-3.3-70b-versatile")
+@claim("cli.llm", "When the LLM is used (deploy --ai, fix), the CLI talks to Groq only (GROQ_API_KEY), default model llama-3.3-70b-versatile")
 def _():
     s = all_app_source()
     assert "groq" in s.lower() and "GROQ_API_KEY" in s
@@ -931,11 +931,46 @@ def _():
     assert "torch.load(p, map_location=\"cpu\", weights_only=True)" in src("app/cli/core/inspector.py")
 
 
-@claim("cli.validate.inproc", "Validation imports the generated definition.py and calls build_pipeline() inside the CLI process")
+@claim("cli.validate.subprocess", "Validation runs the generated definition.py and your artifact in a separate Python process, not inside the CLI")
 def _():
     v = src("app/cli/core/validator.py")
-    assert "spec_from_file_location" in v and "mod.build_pipeline()" in v
-    assert "validate_pipeline(" in src("app/cli/commands/deploy.py") and "subprocess" not in v
+    assert "subprocess.run" in v and "spec_from_file_location" in v
+    assert "mod.build_pipeline()" in v  # inside the child-process runner script
+    assert "validate_pipeline(" in src("app/cli/commands/deploy.py")
+
+
+@claim("cli.templates", "deploy writes load() and predict() from built-in templates (no LLM) for sklearn, xgboost, lightgbm, catboost, onnx and sentence_transformers; other frameworks get a scaffold unless --ai is passed")
+def _():
+    from app.cli.core.inspector import ArtifactMetadata, FieldValue
+    from app.cli.core.templates import deterministic_code
+    def meta(fw):
+        return ArtifactMetadata(framework=FieldValue(fw, "extractor", "high"), class_name="X", class_hierarchy=["X"], input_hint="x",
+                                output_hint="y", feature_count=None, class_labels=None, artifact_path="a", artifact_size_mb=0.1)
+    for fw in ("sklearn", "xgboost", "lightgbm", "catboost", "onnx", "sentence_transformers"):
+        assert deterministic_code(meta(fw), "m.bin") is not None, fw
+    for fw in ("pytorch", "transformers", "unknown"):
+        assert deterministic_code(meta(fw), "m.bin") is None, fw
+    d = src("app/cli/commands/deploy.py")
+    assert "None if ai else deterministic_code" in d and "write_scaffold(meta, answers, artifact_path)" in d
+
+
+@claim("cli.yes.sample", "With --yes and no --sample-input, deploy infers one when it can (text pipelines, known feature counts) and otherwise stops with an error")
+def _():
+    from app.cli.core.inspector import ArtifactMetadata, FieldValue
+    from app.cli.core.templates import suggest_sample_input
+    def meta(fw, steps, n=None):
+        return ArtifactMetadata(framework=FieldValue(fw, "extractor", "high"), class_name="X", class_hierarchy=steps, input_hint="x",
+                                output_hint="y", feature_count=n, class_labels=None, artifact_path="a", artifact_size_mb=0.1)
+    assert suggest_sample_input(meta("sklearn", ["TfidfVectorizer", "X"])) == '"this is a sample sentence"'
+    eq(suggest_sample_input(meta("xgboost", ["X"], 3)), "[0.0, 0.0, 0.0]")
+    assert suggest_sample_input(meta("pytorch", ["X"])) is None
+    assert "no sample input to validate with" in src("app/cli/commands/deploy.py")
+
+
+@claim("cli.decline.scaffold", "If deserialization is declined, deploy never loads the artifact: it writes a scaffold and asks you to re-run with --allow-load")
+def _():
+    d = src("app/cli/commands/deploy.py")
+    assert 'meta.raw_facts.get("deserialization_skipped")' in d and "Re-run with [bold]--allow-load[/bold]" in d
 
 
 @claim("cli.retries", "Both deploy and fix make up to 3 attempts")

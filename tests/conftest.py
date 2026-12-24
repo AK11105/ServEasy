@@ -46,3 +46,11 @@ def reset_rate_limiters():
     except Exception:
         pass
     yield
+
+
+@pytest.fixture(autouse=True)
+def _cli_tests_write_to_tmp_models(request, tmp_path, monkeypatch):
+    """CLI tests deploy for real (writer, routes file). Point them at a throwaway models dir
+    so they never leave files in the developer's ./models."""
+    if request.node.fspath.basename.startswith("test_cli"):
+        monkeypatch.setenv("MODELS_DIR", str(tmp_path / "models"))

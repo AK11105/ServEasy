@@ -42,7 +42,7 @@ desc: ServEasy serves a trained machine-learning model over HTTP, with versionin
 <tr data-claim="job.store"><td>Async jobs</td><td>Redis and an arq worker when you have them; an in-process task when you do not. SQLite or Postgres keeps the job records.</td></tr>
 <tr data-claim="auth.format"><td>Auth</td><td>API keys that map to a tenant and scopes, set in one environment variable.</td></tr>
 <tr data-claim="obs.metrics"><td>Observability</td><td>Prometheus metrics, JSON logs you can query with a command, optional OpenTelemetry traces.</td></tr>
-<tr data-claim="cli.entrypoint"><td>A deployment CLI</td><td>Point <code>serveasy deploy</code> at a trained file; an LLM writes the loading code and the CLI checks it runs.</td></tr>
+<tr data-claim="cli.entrypoint cli.templates"><td>A deployment CLI</td><td>Point <code>serveasy deploy</code> at a trained file. Built-in templates write the loading code for scikit-learn, XGBoost, LightGBM, CatBoost, ONNX and sentence-transformers, and the CLI checks it runs. No LLM needed; <code>--ai</code> adds one for other frameworks.</td></tr>
 </tbody></table></div>
 
 <h2 id="before-you-adopt-it">Before you adopt it</h2>

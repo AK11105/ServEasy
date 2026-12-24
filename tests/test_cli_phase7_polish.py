@@ -150,7 +150,7 @@ def test_missing_groq_key_error_message(monkeypatch):
         run_deploy(
             str(FIXTURE),
             name="sentiment", version="v1", device="cpu",
-            routing="static", sample_input="test",
+            routing="static", sample_input="test", ai=True,
         )
 
 

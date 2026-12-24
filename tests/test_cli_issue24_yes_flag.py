@@ -273,7 +273,7 @@ class TestDeployYesSkipsInterpreterQuestions:
             str(FIXTURE),
             name="sentiment", version="v99", device="cpu",
             routing="static", sample_input="great movie",
-            yes=True,
+            yes=True, ai=True,
         )
 
         assert captured_interactive["value"] is False

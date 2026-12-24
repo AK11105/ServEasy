@@ -104,6 +104,18 @@ def _patch_routing(routing_path: Path, name: str, version: str, strategy: str) -
         raise ValueError(f"routing.py is invalid after patch: {e}") from e
 
 
+def _sample_as_json(sample_input) -> str:
+    """The sample input as it should appear in a JSON request body."""
+    import json
+    if sample_input is None:
+        return "null"
+    from app.cli.core.sample_input import parse_sample_input
+    try:
+        return json.dumps(parse_sample_input(sample_input))
+    except Exception:
+        return json.dumps(str(sample_input))
+
+
 def _write_routing(routing_path: Path | None, name: str, version: str, strategy: str) -> Path:
     """
     Record the routing rule for a deployment.
@@ -180,7 +192,7 @@ def write_deployment(
         f"    -H \"X-API-Key: dev-key\" \\\n"
         f"    -H \"Content-Type: application/json\" \\\n"
         f"    -d '{{\"model\": \"{answers.name}\", \"version\": \"{answers.version}\", "
-        f"\"data\": {answers.sample_input!r}}}'"
+        f"\"data\": {_sample_as_json(answers.sample_input)}}}'"
     )
 
 

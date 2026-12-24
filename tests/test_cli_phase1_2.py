@@ -1,4 +1,5 @@
 """Phase 1 + Phase 2 CLI tests — inspector, prompts, and deploy command."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -186,6 +187,7 @@ def test_cli_deploy_all_flags_shows_preview():
         capture_output=True,
         text=True,
         cwd=str(ROOT),
+        env={k: v for k, v in os.environ.items() if k != "MODELS_DIR"},
     )
     assert result.returncode == 0
     assert "Preview" in result.stdout

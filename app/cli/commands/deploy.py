@@ -18,6 +18,7 @@ from app.cli.core.interpreter import _DEFAULT_MODEL as _INTERPRETER_DEFAULT_MODE
 from app.cli.core.interpreter import apply_interpretation, interpret
 from app.cli.core.prompts import DeployAnswers, _is_interactive, collect_answers
 from app.cli.core.spec_builder import build_deployment_spec
+from app.cli.core.templates import deterministic_code, suggest_sample_input
 from app.cli.core.validator import ValidationResult, build_definition_source, validate_pipeline
 from app.config.paths import models_dir
 from app.core import context
@@ -80,6 +81,7 @@ def _run_validation_loop(
     artifact_dest: str,
     code: GeneratedCode,
     deployment_id: str | None = None,
+    allow_llm_fix: bool = True,
 ) -> GeneratedCode | None:
     logger.info(event="ValidationStarted", component=_COMPONENT, deployment_id=deployment_id)
     with tempfile.TemporaryDirectory() as tmp_root:
@@ -115,7 +117,7 @@ def _run_validation_loop(
                 error=result.error, error_type=result.error_type,
             )
 
-            if attempt < _MAX_RETRIES:
+            if allow_llm_fix and attempt < _MAX_RETRIES:
                 try:
                     with console.status("[cyan]Sending error to LLM for fix...[/cyan]"):
                         code = fix(code.raw, result.error, sample_input=answers.sample_input, meta=meta)
@@ -138,6 +140,7 @@ def run_deploy(
     framework: str | None = None,
     allow_load: bool = False,
     yes: bool = False,
+    ai: bool = False,
 ) -> None:
     # Single one-shot CLI invocation per process — no reset needed.
     deployment_id = str(uuid.uuid4())
@@ -222,62 +225,112 @@ def run_deploy(
 
     artifact_abs = str(Path(artifact_path).resolve())
 
-    # --- Stage 2: LLM interpretation (fires when metadata is incomplete) ---
-    spec = build_deployment_spec(meta.raw_facts)
-    if spec.deployment_readiness != "ready":
-        interp_start = time.time()
-        with console.status("[cyan]Interpreting artifact metadata via LLM...[/cyan]"):
-            interp_result = interpret(
-                meta, spec,
-                sample_input=answers.sample_input,
-                interactive=is_tty and not yes,
-            )
-        if interp_result is not None:
-            logger.info(
-                event="LLMInterpretationCompleted", component=_COMPONENT, deployment_id=deployment_id,
-                llm_model=os.environ.get("SERVEASY_LLM_MODEL", _INTERPRETER_DEFAULT_MODEL),
-                latency_ms=(time.time() - interp_start) * 1000,
-            )
-            # --yes: use suggested_sample_input if no --sample-input was provided
-            if yes and answers.sample_input is None and interp_result.suggested_sample_input:
-                answers = DeployAnswers(
-                    name=answers.name,
-                    version=answers.version,
-                    device=answers.device,
-                    routing=answers.routing,
-                    sample_input=interp_result.suggested_sample_input,
-                    allow_load=answers.allow_load,
-                )
-            meta = apply_interpretation(meta, interp_result)
-            console.print(
-                f"  [green]Interpretation complete[/green] "
-                f"(confidence: {interp_result.confidence})"
-            )
-    else:
-        console.print("  [dim]Metadata complete — skipping interpretation.[/dim]")
+    from app.cli.core.writer import write_scaffold
 
+    # Without deserialization the artifact is never loaded, so nothing can be generated
+    # from facts or validated. Write the scaffold instead of loading it behind the user's back.
+    if meta.raw_facts.get("deserialization_skipped"):
+        console.print(
+            "\n[yellow]The artifact was not deserialized, so no code can be generated or validated.[/yellow]\n"
+            "  Re-run with [bold]--allow-load[/bold] to deploy it. Writing a scaffold instead."
+        )
+        write_scaffold(meta, answers, artifact_path)
+        return
+
+    # --- Stage 2: code generation ---
+    # Default: deterministic templates built from what the inspector found (no LLM, no network).
+    # --ai asks the LLM instead (it is also the way to handle frameworks without a template).
     codegen_start = time.time()
-    try:
-        with console.status(f"[cyan]Generating load() and predict() via LLM...[/cyan]"):
-            code: GeneratedCode = generate(meta, artifact_abs, sample_input=answers.sample_input)
-    except SystemExit:
-        raise
-    except Exception as e:
-        console.print(f"[red]Error during code generation:[/red] {e}")
+    code: GeneratedCode | None = None if ai else deterministic_code(meta, artifact_abs)
+    used_llm = False
+
+    if answers.sample_input is None:
+        suggestion = suggest_sample_input(meta)
+        if suggestion is not None:
+            answers = DeployAnswers(
+                name=answers.name, version=answers.version, device=answers.device,
+                routing=answers.routing, sample_input=suggestion, allow_load=answers.allow_load,
+            )
+            console.print(f"  [dim]No --sample-input given; validating with {suggestion[:80]}[/dim]")
+
+    if code is None and not ai:
+        console.print(
+            f"\n[yellow]No built-in template for {meta.framework}.[/yellow] "
+            "Writing a scaffold. Complete it by hand, or re-run with [bold]--ai[/bold] "
+            "to have an LLM write the code (needs GROQ_API_KEY)."
+        )
+        write_scaffold(meta, answers, artifact_path)
+        return
+
+    if code is None:
+        used_llm = True
+        spec = build_deployment_spec(meta.raw_facts)
+        if spec.deployment_readiness != "ready":
+            interp_start = time.time()
+            with console.status("[cyan]Interpreting artifact metadata via LLM...[/cyan]"):
+                interp_result = interpret(
+                    meta, spec,
+                    sample_input=answers.sample_input,
+                    interactive=is_tty and not yes,
+                )
+            if interp_result is not None:
+                logger.info(
+                    event="LLMInterpretationCompleted", component=_COMPONENT, deployment_id=deployment_id,
+                    llm_model=os.environ.get("SERVEASY_LLM_MODEL", _INTERPRETER_DEFAULT_MODEL),
+                    latency_ms=(time.time() - interp_start) * 1000,
+                )
+                if answers.sample_input is None and interp_result.suggested_sample_input:
+                    answers = DeployAnswers(
+                        name=answers.name,
+                        version=answers.version,
+                        device=answers.device,
+                        routing=answers.routing,
+                        sample_input=interp_result.suggested_sample_input,
+                        allow_load=answers.allow_load,
+                    )
+                meta = apply_interpretation(meta, interp_result)
+                console.print(
+                    f"  [green]Interpretation complete[/green] "
+                    f"(confidence: {interp_result.confidence})"
+                )
+        else:
+            console.print("  [dim]Metadata complete — skipping interpretation.[/dim]")
+
+    if answers.sample_input is None:
+        console.print(
+            "[red]Error:[/red] no sample input to validate with, and none could be inferred for this model.\n"
+            "  Pass --sample-input (inline JSON/text, @file, or - for stdin)."
+        )
         logger.error(
             event="DeploymentFailed", component=_COMPONENT, deployment_id=deployment_id,
-            stage="codegen", error=str(e), error_type=type(e).__name__,
+            stage="answers", error="no sample input", error_type="MissingSampleInput",
         )
         sys.exit(1)
+
+    if used_llm:
+        try:
+            with console.status(f"[cyan]Generating load() and predict() via LLM...[/cyan]"):
+                code = generate(meta, artifact_abs, sample_input=answers.sample_input)
+        except SystemExit:
+            raise
+        except Exception as e:
+            console.print(f"[red]Error during code generation:[/red] {e}")
+            logger.error(
+                event="DeploymentFailed", component=_COMPONENT, deployment_id=deployment_id,
+                stage="codegen", error=str(e), error_type=type(e).__name__,
+            )
+            sys.exit(1)
+    else:
+        console.print(f"  [green]Generated from a built-in {meta.framework} template (no LLM).[/green]")
     logger.info(
         event="CodeGenerationCompleted", component=_COMPONENT, deployment_id=deployment_id,
-        latency_ms=(time.time() - codegen_start) * 1000,
+        latency_ms=(time.time() - codegen_start) * 1000, llm=used_llm,
     )
 
     console.print("\n[bold]Generated code:[/bold]")
-    console.print(code.raw)
+    console.print(code.raw, markup=False, highlight=False)
 
-    passing_code = _run_validation_loop(meta, answers, artifact_abs, code, deployment_id)
+    passing_code = _run_validation_loop(meta, answers, artifact_abs, code, deployment_id, allow_llm_fix=used_llm)
 
     if passing_code is None:
         console.print(
@@ -288,7 +341,6 @@ def run_deploy(
             event="DeploymentFailed", component=_COMPONENT, deployment_id=deployment_id,
             stage="validation", error="validation failed after max retries", error_type="ValidationExhausted",
         )
-        from app.cli.core.writer import write_scaffold
         write_scaffold(meta, answers, artifact_path)
         return
 

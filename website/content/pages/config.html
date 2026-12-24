@@ -24,7 +24,7 @@ desc: Every environment variable, config file, API key scope, executor and stora
 <tr><td><code>LOG_RETENTION_DAYS</code></td><td><code>7</code></td><td>Older events are purged at startup</td></tr>
 <tr><td><code>OTEL_EXPORTER_OTLP_ENDPOINT</code></td><td>unset</td><td>Turns on trace export; see <a href="observe.html#tracing">Tracing</a></td></tr>
 <tr><td><code>OTEL_SERVICE_NAME</code></td><td><code>serveasy</code></td><td>Service name on traces</td></tr>
-<tr><td><code>GROQ_API_KEY</code></td><td>unset</td><td>Needed by <code>deploy</code> and <code>fix</code></td></tr>
+<tr><td><code>GROQ_API_KEY</code></td><td>unset</td><td>Needed only by <code>deploy --ai</code> and <code>fix</code></td></tr>
 <tr><td><code>SERVEASY_LLM_MODEL</code></td><td><code>llama-3.3-70b-versatile</code></td><td>Which Groq model the CLI uses</td></tr>
 </tbody></table></div>
 <p data-claim="env.app">That is the complete list: a scan of the code finds no other variable being read.</p>

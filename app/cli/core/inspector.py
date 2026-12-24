@@ -162,8 +162,10 @@ except Exception as e:
     fmt = "unknown"
 
 # ── Pickle safety gate (issue #59) ─────────────────────────────────────────
-# Formats that execute arbitrary code during deserialization
-_UNSAFE_FORMATS = ("pickle", "joblib")
+# Formats that execute arbitrary code during deserialization. "unknown" is included
+# because the generic fallback below tries joblib/pickle on anything it cannot name
+# (a pickle with protocol 0 to 3 and an unfamiliar extension looks like "unknown").
+_UNSAFE_FORMATS = ("pickle", "joblib", "unknown")
 _SIZE_LIMIT_MB = 100.0
 
 _deserialization_skipped = False

@@ -7,13 +7,13 @@ desc: Two ways to put your own trained model behind the API: let the CLI generat
 <h1>Serve your own model</h1>
 <p class="lede">A served model is one folder with one file. The server finds <code>models/&lt;name&gt;/&lt;version&gt;/definition.py</code> at startup and exposes it as <code>name</code> and <code>version</code> in the API.</p>
 
-<div class="callout"><b>i</b><div><p><strong>Which option?</strong> Use <a href="#option-a-let-the-cli-write-the-code">A</a> if you have a trained file and a Groq key and want speed. Use <a href="#option-b-write-the-definition-yourself">B</a> if you want to read every line that runs, or the model is not a plain file.</p></div></div>
+<div class="callout"><b>i</b><div><p><strong>Which option?</strong> Use <a href="#option-a-let-the-cli-write-the-code">A</a> if you have a trained scikit-learn, XGBoost, LightGBM, CatBoost, ONNX or sentence-transformers file and want speed. Use <a href="#option-b-write-the-definition-yourself">B</a> if you want to read every line that runs, or the model is not a plain file.</p></div></div>
 
 <h2 id="option-a-let-the-cli-write-the-code">Option A: let the CLI write the code</h2>
 <ol class="steps">
 <li><h3>Install the CLI extras</h3>
 <pre><code>uv sync --extra cli --extra frameworks
-export GROQ_API_KEY=&lt;your key&gt;</code></pre>
+</code></pre>
 <p data-claim="ops.extras">The optional extras are <code>cli</code>, <code>torch</code>, <code>onnx</code>, <code>safetensors</code>, <code>frameworks</code> and <code>dev</code>. Add the one for your artifact: <code>frameworks</code> covers scikit-learn, XGBoost, LightGBM and joblib files.</p></li>
 <li><h3>Deploy</h3>
 <pre><code>uv run serveasy deploy ./sentiment.pkl</code></pre>
@@ -27,8 +27,8 @@ export GROQ_API_KEY=&lt;your key&gt;</code></pre>
 </ol>
 <div class="callout bad"><b>!</b><div>
 <h4>The CLI runs your file and the code it generates.</h4>
-<p data-claim="cli.validate.inproc cli.gate.bypass">Validation imports the generated code and calls <code>build_pipeline()</code> in the CLI process, and the pickle safety gate has a known hole. Only deploy files you trust. <a href="cli.html#will-my-file-be-loaded">See exactly what gets loaded and when.</a></p>
-<p data-claim="cli.llm">The artifact's metadata and your sample input are sent to Groq.</p>
+<p data-claim="cli.validate.subprocess cli.gate.unknown">Validation loads your artifact and runs the generated code in a separate Python process. A file is only loaded if you allow it (<code>--allow-load</code>, <code>--yes</code> or answering yes). Only deploy files you trust. <a href="cli.html#will-my-file-be-loaded">See exactly what gets loaded and when.</a></p>
+<p data-claim="cli.llm">No LLM is involved by default. With <code>--ai</code> the artifact's metadata and your sample input are sent to Groq.</p>
 </div></div>
 <p>Things the CLI does not do for you, documented under <a href="help.html#known-issues">known issues</a>: <span data-claim="cli.device.notsaved">it does not save <code>--device</code></span>. <span data-claim="cli.canary.entry cli.nextversion">Routing and version numbers are handled: a canary splits against the version routed so far, and numbering is numeric.</span></p>
 <p>Full flow and every flag: <a href="cli.html">CLI reference</a>.</p>

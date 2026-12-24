@@ -9,7 +9,18 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _use_utf8_output() -> None:
+    """Windows consoles default to a legacy code page that cannot print the check marks
+    and dashes in our output. Switch the standard streams to UTF-8 before anything prints."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main() -> None:
+    _use_utf8_output()
     from app.core.logging import setup_logging
     listener = setup_logging()
     if listener is not None:
@@ -47,6 +58,10 @@ def main() -> None:
     deploy_parser.add_argument("--yes", "-y", dest="yes", action="store_true",
                                help="Skip all confirmation prompts (CI mode). "
                                     "Implies --allow-load.")
+
+    deploy_parser.add_argument("--ai", dest="ai", action="store_true",
+                               help="Have an LLM write load()/predict() instead of the built-in templates "
+                                    "(needs GROQ_API_KEY). Use it for frameworks without a template.")
 
     # fix subcommand
     fix_parser = subparsers.add_parser(
@@ -109,6 +124,7 @@ def main() -> None:
             framework=args.framework,
             allow_load=args.allow_load,
             yes=args.yes,
+            ai=args.ai,
         )
     elif args.command == "fix":
         from app.cli.commands.fix import run_fix

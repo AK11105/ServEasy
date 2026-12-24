@@ -91,7 +91,10 @@ async def lifespan(app: FastAPI):
     _events.info(event="ServerStopped", component=_COMPONENT)
 
     if _log_listener is not None:
-        _log_listener.stop()
+        try:
+            _log_listener.stop()
+        except AttributeError:
+            pass  # already stopped (the listener thread is gone)
 
 
 def create_app() -> FastAPI:

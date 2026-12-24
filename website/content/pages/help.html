@@ -70,8 +70,8 @@ desc: Find your error message or status code, and read the complete list of know
 <details data-q="tracing opentelemetry import error startup fails otel"><summary>The server fails to start after I installed OpenTelemetry</summary>
 <p data-claim="obs.tracing.packages">Install all three packages together: <code>opentelemetry-sdk</code>, <code>opentelemetry-exporter-otlp-proto-grpc</code> and <code>opentelemetry-instrumentation-fastapi</code>. Installing only part of them can break startup.</p></details>
 
-<details data-q="cli deploy groq api key missing llm"><summary><code>deploy</code> asks for a Groq key, or fails to generate code</summary>
-<p data-claim="cli.llm">Code generation uses Groq: set <code>GROQ_API_KEY</code>. Without an LLM, write the <a href="serve-a-model.html#option-b-write-the-definition-yourself">definition by hand</a>.</p></details>
+<details data-q="cli deploy groq api key missing llm scaffold template"><summary><code>deploy</code> wrote a scaffold, or asks for a Groq key</summary>
+<p data-claim="cli.llm cli.templates">Deploy writes the code itself for scikit-learn, XGBoost, LightGBM, CatBoost, ONNX and sentence-transformers. For other frameworks (PyTorch, Transformers and so on) it writes a scaffold. To have an LLM fill it in, set <code>GROQ_API_KEY</code> and pass <code>--ai</code>; or write the <a href="serve-a-model.html#option-b-write-the-definition-yourself">definition by hand</a>.</p></details>
 
 <details data-q="cli deploy non-interactive missing flags ci"><summary><code>deploy</code> exits with “Missing: --name, --version …”</summary>
 <p data-claim="cli.nontty.requires">Without a terminal it cannot ask. Pass <code>--name --version --device --routing --sample-input</code>. <code>--yes</code> does not fill them in.</p></details>
@@ -87,8 +87,6 @@ desc: Find your error message or status code, and read the complete list of know
 <div class="tablewrap"><table>
 <thead><tr><th>Issue</th><th>Impact</th><th>What to do</th></tr></thead>
 <tbody>
-<tr data-claim="cli.gate.bypass"><td>The CLI pickle gate misses pickles with an unrecognised extension and protocol 0 to 3</td><td>Inspecting an untrusted file can run its code, even without <code>--allow-load</code></td><td>Never run the CLI on files you do not trust</td></tr>
-<tr data-claim="cli.validate.inproc"><td><code>deploy</code> validation runs your artifact and the generated code in the CLI process</td><td>Same, whatever you answered at the prompt</td><td>Same</td></tr>
 <tr data-claim="rate.batch"><td>Rate limits are per process without Redis</td><td>Several API processes each allow the full rate</td><td>Set <code>REDIS_URL</code></td></tr>
 <tr data-claim="api.public"><td><code>/metrics</code>, <code>/docs</code> and <code>/playground</code> need no key</td><td>Information disclosure if exposed</td><td>Restrict at your proxy</td></tr>
 </tbody></table></div>

@@ -195,18 +195,19 @@
         if (big) { cls = "ok"; t = "<b>Not deserialized.</b> Pickle files over 100 MB are never loaded during inspection, with or without the flags. Metadata comes from the file system only."; }
         else if (allow) { cls = "warn"; t = "<b>Deserialized</b> during inspection, because " + (gy.checked ? "<code>--yes</code> implies <code>--allow-load</code>" : "you passed <code>--allow-load</code>") + ". Loading a pickle can run any code in it."; }
         else if (tty) { cls = "warn"; t = "<b>You are asked:</b> <code>Continue with deserialization? (Y/n)</code>. Pressing Enter means yes. Answering no keeps the run going with metadata only."; }
-        else { cls = "ok"; t = "<b>Not deserialized.</b> Without a terminal and without <code>--allow-load</code>, inspection is metadata only and readiness becomes <code>needs_clarification</code>."; }
+        else { cls = "ok"; t = "<b>Not deserialized.</b> Without a terminal and without <code>--allow-load</code>, inspection is metadata only, and <code>deploy</code> then writes a scaffold instead of generating code."; }
       } else if (f === "bin45") {
         t = "<b>Treated like a pickle</b>: the magic bytes identify protocol 4 or 5, so the same rules as a <code>.pkl</code> apply. Pick <code>.pkl</code> above to see them.";
         cls = "ok";
       } else if (f === "bin") {
-        cls = "bad"; t = "<b>Deserialized even without permission.</b> A pickle with an unrecognised extension and an older protocol (0 to 3) is classed as <code>unknown</code>, and the generic extractor loads it with <code>allow_load</code> off. This is a known bug: see <a href='help.html#known-issues'>Known issues</a>.";
+        cls = allow ? "warn" : "ok";
+        t = allow ? "<b>Deserialized</b>, because " + (gy.checked ? "<code>--yes</code> implies <code>--allow-load</code>" : "you passed <code>--allow-load</code>") + ". An unrecognised extension is tried as a pickle." : "<b>Not deserialized.</b> A file with an unrecognised extension is treated like a pickle, so it needs <code>--allow-load</code> (or <code>--yes</code>) before it is loaded.";
       } else if (f === "pt") { cls = "ok"; t = "<b>Loaded with <code>weights_only=True</code></b>, which refuses arbitrary pickled objects. Fully pickled models are generally rejected."; }
       else if (f === "onnx") { cls = "ok"; t = "<b>Parsed, not unpickled.</b> The ONNX file is read as a protobuf graph."; }
       else if (f === "st") { cls = "ok"; t = "<b>Header only.</b> Tensor names, shapes and metadata are read; no tensors are loaded."; }
       else { cls = "ok"; t = "<b>JSON reads only.</b> <code>config.json</code> and similar files are read; no weights are loaded."; }
       go_.className = "gate-out " + cls;
-      go_.innerHTML = t + (f !== "bin" ? "<br><small>Later, <b>validation</b> still imports the generated code and loads the artifact in the CLI process, whatever you answered here.</small>" : "");
+      go_.innerHTML = t + "<br><small>Validation runs in a separate process, and only if the file was allowed to load. Otherwise <code>deploy</code> writes a scaffold.</small>";
     }
     $$("select,input", gate).forEach(function (x) { x.addEventListener("input", gateRun); x.addEventListener("change", gateRun); });
     gateRun();

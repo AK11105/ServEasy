@@ -9,11 +9,11 @@ desc: The serveasy command: deploy a model file, fix a generated definition, que
 <div class="tablewrap"><table>
 <thead><tr><th>Command</th><th>Use it to</th><th>Needs the LLM?</th></tr></thead>
 <tbody>
-<tr><td><code>serveasy deploy &lt;artifact&gt;</code></td><td>Turn a trained file into a served model</td><td>Yes (<code>GROQ_API_KEY</code>)</td></tr>
-<tr><td><code>serveasy fix &lt;model-dir&gt;</code></td><td>Repair a definition that <code>deploy</code> generated</td><td>Yes</td></tr>
+<tr><td><code>serveasy deploy &lt;artifact&gt;</code></td><td>Turn a trained file into a served model</td><td>No. Only with <code>--ai</code>, for frameworks without a built-in template (<code>GROQ_API_KEY</code>)</td></tr>
+<tr><td><code>serveasy fix &lt;model-dir&gt;</code></td><td>Repair a definition that <code>deploy</code> generated</td><td>Yes (<code>GROQ_API_KEY</code>)</td></tr>
 <tr><td><code>serveasy logs</code></td><td>Query the structured event log</td><td>No</td></tr>
 </tbody></table></div>
-<p data-claim="cli.llm">The CLI talks to <a href="https://groq.com">Groq</a> only. The default model is <code>llama-3.3-70b-versatile</code>; change it with <code>SERVEASY_LLM_MODEL</code>. Artifact metadata and your sample input are sent there.</p>
+<p data-claim="cli.llm">When the LLM is used (<code>deploy --ai</code> and <code>fix</code>) the CLI talks to <a href="https://groq.com">Groq</a> only. The default model is <code>llama-3.3-70b-versatile</code>; change it with <code>SERVEASY_LLM_MODEL</code>. Artifact metadata and your sample input are sent there. Nothing is sent without <code>--ai</code>.</p>
 
 <h2 id="what-deploy-does">What <code>deploy</code> does</h2>
 <p>Click through the whole run, or press play.</p>
@@ -27,11 +27,12 @@ desc: The serveasy command: deploy a model file, fix a generated definition, que
 <tr><td><code>--version</code></td><td>Next <code>vN</code> (asks you)</td><td>Same character rules</td></tr>
 <tr><td><code>--device</code></td><td>Asks you: <code>cpu</code> or <code>gpu</code></td><td>Not saved anywhere (see below)</td></tr>
 <tr><td><code>--routing</code></td><td>Asks you: <code>static</code>, <code>canary</code>, <code>ab</code></td><td>Writes a rule into <code>routes.json</code> beside the models</td></tr>
-<tr><td><code>--sample-input</code></td><td>Asks you</td><td>Inline JSON or text, <code>@file</code>, or <code>-</code> for stdin</td></tr>
+<tr><td><code>--sample-input</code></td><td>Asks you; with <code>--yes</code> it is inferred when possible</td><td>Inline JSON or text, <code>@file</code>, or <code>-</code> for stdin</td></tr>
 <tr data-claim="cli.frameworks"><td><code>--framework</code></td><td>Detected</td><td><code>sklearn pytorch transformers xgboost lightgbm catboost onnx sentence_transformers</code></td></tr>
 <tr data-claim="cli.dryrun"><td><code>--dry-run</code></td><td>off</td><td>Stops after the preview. Writes nothing, needs no LLM key</td></tr>
 <tr data-claim="cli.gate.pkl"><td><code>--allow-load</code></td><td>off</td><td>Permit pickle/joblib deserialization while inspecting</td></tr>
-<tr><td><code>--yes</code>, <code>-y</code></td><td>off</td><td>Skip every confirmation; implies <code>--allow-load</code></td></tr>
+<tr data-claim="cli.yes.sample"><td><code>--yes</code>, <code>-y</code></td><td>off</td><td>Skip every confirmation; implies <code>--allow-load</code>. Without <code>--sample-input</code> it infers one for text pipelines and models with a known feature count, and stops with an error when it cannot</td></tr>
+<tr data-claim="cli.templates"><td><code>--ai</code></td><td>off</td><td>Have an LLM write <code>load()</code> and <code>predict()</code> instead of the built-in templates. Needed for frameworks without a template; otherwise <code>deploy</code> writes a scaffold</td></tr>
 </tbody></table></div>
 <p data-claim="cli.names">Names and versions are checked against the character rules, which also blocks path tricks like <code>../x</code>.</p>
 <div class="callout"><b>i</b><div><p data-claim="cli.nontty.requires"><strong>Running unattended (CI):</strong> pass <code>--name --version --device --routing --sample-input</code> and <code>--yes</code>. Without a terminal and without those flags, <code>deploy</code> cannot ask, so it stops and tells you which are missing. <code>--yes</code> does not invent defaults.</p></div></div>
@@ -44,7 +45,7 @@ cat features.json | serveasy deploy ./m.pkl --sample-input -</code></pre>
 
 <h2 id="will-my-file-be-loaded">Will my file be loaded?</h2>
 <p>Pickle files can run code when they are loaded. The CLI has a gate for that. Use this explainer to see what it does for your case, including where it does not protect you.</p>
-<div class="widget" id="gate" data-claim="cli.nontty.gate cli.gate.pkl cli.gate.magic45 cli.gate.bypass cli.torch.weightsonly cli.size.limit cli.validate.inproc">
+<div class="widget" id="gate" data-claim="cli.nontty.gate cli.gate.pkl cli.gate.magic45 cli.gate.unknown cli.torch.weightsonly cli.size.limit cli.validate.subprocess">
   <h4>File safety explainer</h4>
   <div class="field"><label for="gate-file">The file is…</label>
     <select id="gate-file">
@@ -63,9 +64,9 @@ cat features.json | serveasy deploy ./m.pkl --sample-input -</code></pre>
   <p class="figcaption" data-claim="cli.safety.risk">The inspector labels pickle and joblib files as high deserialization risk, and files of an unknown format as medium. The risk label itself changes nothing: only the flags and the file type decide.</p>
 </div>
 <div class="callout bad"><b>!</b><div>
-<h4>Known hole: the gate is not a sandbox.</h4>
-<p data-claim="cli.gate.bypass">A pickle saved with protocol 0 to 3 and an unrecognised extension is classed as <code>unknown</code> and loaded by the generic extractor even when <code>--allow-load</code> is off.</p>
-<p data-claim="cli.validate.inproc">Separately, the validation step runs your artifact and the generated code inside the CLI process, whatever you answered at the prompt.</p>
+<h4>The gate is not a sandbox.</h4>
+<p data-claim="cli.gate.unknown">A pickle with an unrecognised extension is treated like any other pickle: it is not deserialized unless you pass <code>--allow-load</code> or <code>--yes</code>.</p>
+<p data-claim="cli.validate.subprocess cli.decline.scaffold">Validation runs your artifact and the generated code in a separate Python process, not in the CLI itself. If you decline deserialization, the artifact is never loaded: <code>deploy</code> writes a scaffold and asks you to re-run with <code>--allow-load</code>.</p>
 <p><strong>Only run the CLI on files you trust.</strong></p>
 </div></div>
 
@@ -100,7 +101,7 @@ cat features.json | serveasy deploy ./m.pkl --sample-input -</code></pre>
 <ul>
 <li data-claim="cli.retries">Up to 3 attempts, same as <code>deploy</code>.</li>
 <li data-claim="cli.fix.class">It only works on definitions that contain a class named <code>_GeneratedModel</code>, which is what <code>deploy</code> writes. Hand-written definitions will not work.</li>
-<li data-claim="cli.validate.inproc">Like <code>deploy</code>, it runs the definition to test it.</li>
+<li data-claim="cli.validate.subprocess">Like <code>deploy</code>, it runs the definition to test it, in a separate process.</li>
 </ul>
 
 <h2 id="logs">logs</h2>

@@ -390,6 +390,7 @@ class TestDeployPassesSampleInput:
             routing="static",
             sample_input="this movie was great",
             yes=True,
+            ai=True,
         )
 
         assert captured_kwargs.get("sample_input") == "this movie was great"
