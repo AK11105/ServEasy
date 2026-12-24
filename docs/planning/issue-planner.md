@@ -87,6 +87,16 @@ See `docs/planning/roadmap.md` for release scope decisions.
 |---|-------|--------|--------|
 | #88 | Reposition README and public docs for developer-first audience | `docs/88-reposition-developer-first` | ⬜ Backlog |
 
+### Proposed 2026-12 (no issue numbers yet)
+
+*Not counted in the summary totals below. Create the issues, then replace `#TBD`.*
+
+| # | Title | Status |
+|---|-------|--------|
+| #TBD | Rename top-level package `app` to `serveasy` and publish to PyPI (`pip install serveasy`). Detail in `current-priorities.md`. | ⬜ Backlog (goal) |
+| #TBD | Inspector: embedded component detection (component facts; three-level preprocessing resolution). | ⬜ Backlog, planned with the LLM-reduction design |
+| #TBD | Embedded FastAPI integration: `mount_model(app, ...)` or a generated router. | ⬜ Backlog, not before P0 |
+
 ### v1.1 — Packaging (backlog)
 
 *artifact → deployment package → endpoint*

@@ -62,6 +62,11 @@ Logging: **#82** epic, **#83** core, **#84** runtime instrumentation, **#85** de
 
 Playground: **#87** interactive testing UI
 
+### Added 2026-12 (no issues yet; see `current-priorities.md`)
+
+* Pip-installable distribution (`pip install serveasy`): requires renaming the top-level package `app`.
+* Embedded component detection in the inspector.
+
 ### Not in v1.0
 
 * `deploy.yaml` / `init` command
@@ -120,6 +125,7 @@ Reduce friction across the board. Can ship alongside v2 or after.
 * `fix --dry-run` — **#32**
 * Benchmark CLI — **#33**
 * `GET /models/{name}/{version}/metadata` — **#34**
+* Embedded FastAPI integration (`mount_model` / generated router), proposed 2026-12
 
 ---
 

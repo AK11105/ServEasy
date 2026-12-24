@@ -49,7 +49,7 @@ Everything from v1.1 onward stays in the backlog until P0 and P1 are done. One e
 
 ## Open decision: is the LLM needed in the CLI?
 
-Status: not decided.
+Status: direction chosen 2026-12-15 (see Decisions log at the end); exact scope not final. Plan it together with component detection, after Step 0.
 
 Where it is used (all in the CLI; the server never calls an LLM):
 
@@ -75,3 +75,39 @@ Not solvable by either approach: a `state_dict` file (no architecture), a pickle
 Unmeasured: how often the generated code is right today, and what share of real artifacts templates would cover. A prototype compared against the existing generated files under `models/` would answer both.
 
 Possible bug to check: `torch_extractor.py` calls `torch.load(..., weights_only=True)`, which should reject full-model pickles, which would make its `full_model` branch unreachable. Not run.
+
+## Component detection (planned together with the LLM question)
+
+Source: design chat of 2026-04 (see Decisions log). The inspector should report component facts, not just model facts, and never interpret them:
+
+* Found in the artifact: sklearn `Pipeline` / `ColumnTransformer` / scalers / encoders, torchvision transforms (`Resize`, `Normalize`), Hugging Face tokenizers and processors.
+* Preprocessing then resolves in three levels: **embedded** in the artifact (preferred, nothing to configure), **built-in** (a small library), **custom** (user file). A tabular model with no preprocessing found should produce a warning, since predictions may be wrong without it.
+* The interpreter chooses components; it does not write preprocessing code. The runtime executes a declarative pipeline spec.
+
+State today: for sklearn the extractor records `pipeline_steps` only; `app/domain/processing` has base classes and an identity processor; there is no component extraction. The framework (embedded + custom) belongs in v1; a large built-in library does not.
+
+This is the same direction as the LLM proposal above (deterministic facts and templates first), so they should be one design.
+
+## Distribution goal: `pip install serveasy`
+
+Goal set 2026-12-15. Findings from checking the current state (2026-12-15):
+
+* PyPI: `https://pypi.org/pypi/serveasy/json` returned 404, so the name looked unclaimed when checked. A name is only reserved by publishing. `se` is already taken on PyPI; that matters only for a package named `se` (our `se` command is a console-script alias), but if both were installed the two scripts would collide.
+* The wheel ships a top-level package named `app` (`[tool.hatch.build.targets.wheel] packages = ["app"]`). Installing that into site-packages would clash with any other `app` package. It needs to become `serveasy` before publishing. Size of that change: 82 Python files, 891 import lines, plus string references (`Dockerfile` uvicorn target, `docker-compose.yml` worker command, `pyproject.toml` script entries, test patch targets).
+* Models are read from `./models` relative to the working directory, and `MODELS_DIR` is not read (known issue). That works for a pip install used from a project folder, but the Docker/`MODELS_DIR` mismatch should be fixed first.
+* The public Start page keeps `git clone` until `pip install` actually works. Do not document it earlier.
+
+## Decisions log
+
+| Date | Decision |
+|---|---|
+| 2026-12-15 | Component detection and the LLM-reduction work are planned as one design, after Step 0. |
+| 2026-12-15 | Embedded FastAPI integration (`mount_model(app, ...)` or a generated router, no extra port) added to the backlog; not scheduled until P0 is done. |
+| 2026-12-15 | Distribution goal is a pip-installable package (`pip install serveasy`). |
+| 2026-12-15 | Public demo endpoint: no decision (left open). |
+| 2026-12-15 | Generalising to an artifact-to-runtime engine (Python functions, MCP tools): no decision (left open). Reference: design chats of 2026-11. |
+
+## Open questions
+
+* Job-system scope: should the retries, budgets, cancellation and cleanup code be fix-only (correctness bugs, no new features)? Raised by the design chat of 2025-12, which called work after job persistence a job-orchestration platform rather than inference. Undecided.
+* Release gate: deploy and predict for `.pkl`, `.onnx` and `.pt` from a clean checkout, then a versioned release with changelog and known limitations. Not yet adopted.
