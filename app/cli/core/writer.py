@@ -5,6 +5,7 @@ import ast
 import shutil
 from pathlib import Path
 
+from app.config.paths import models_dir
 from app.cli.core.inspector import ArtifactMetadata
 from app.cli.core.prompts import DeployAnswers
 from app.cli.core.validator import build_definition_source
@@ -103,6 +104,24 @@ def _patch_routing(routing_path: Path, name: str, version: str, strategy: str) -
         raise ValueError(f"routing.py is invalid after patch: {e}") from e
 
 
+def _write_routing(routing_path: Path | None, name: str, version: str, strategy: str) -> Path:
+    """
+    Record the routing rule for a deployment.
+    Default: the routes data file next to the models (see app/services/routing_store.py).
+    An explicit routing_path (a Python file holding a ROUTES dict) is still patched in place.
+    """
+    if routing_path is not None:
+        _patch_routing(routing_path, name, version, strategy)
+        return routing_path
+    from app.config.routing import ROUTES
+    from app.services import routing_store
+    previous = routing_store.load().get(name) or ROUTES.get(name)
+    entry, note = routing_store.build_entry(version, strategy, previous)
+    if note:
+        print(f"  (Note: {note})")
+    return routing_store.upsert(name, entry)
+
+
 def write_deployment(
     meta: ArtifactMetadata,
     answers: DeployAnswers,
@@ -110,18 +129,18 @@ def write_deployment(
     load_body: str,
     predict_body: str,
     *,
-    models_root: str = "models",
-    routing_path: Path = _ROUTING_PATH,
+    models_root: str | None = None,
+    routing_path: Path | None = None,
 ) -> None:
     """
     Write all deployment files:
     1. mkdir models/<name>/<version>/
     2. Copy artifact
     3. Write definition.py
-    4. Patch app/config/routing.py
+    4. Record the routing rule (routes data file next to the models)
     5. Print the test curl command
     """
-    dest_dir = Path(models_root) / answers.name / answers.version
+    dest_dir = models_dir(models_root) / answers.name / answers.version
     dest_dir.mkdir(parents=True, exist_ok=True)
 
     # Copy artifact
@@ -148,14 +167,13 @@ def write_deployment(
     definition_path = dest_dir / "definition.py"
     definition_path.write_text(source, encoding="utf-8")
 
-    # Patch routing.py
-    _patch_routing(routing_path, answers.name, answers.version, answers.routing)
+    routing_target = _write_routing(routing_path, answers.name, answers.version, answers.routing)
 
     print(f"\nDone. Written:")
     print(f"  {dest_dir}/definition.py")
     print(f"  {dest_dir}/{artifact_filename}")
-    print(f"  {routing_path}  [patched]")
-    print(f"\nRestart the server to load the model.")
+    print(f"  {routing_target}  [updated]")
+    print(f"\nA running server picks the model up on its first request (no restart needed).")
     print(f"\nTest it:")
     print(
         f"  curl -X POST http://localhost:8000/predict \\\n"
@@ -207,15 +225,15 @@ def write_scaffold(
     answers: "DeployAnswers",
     artifact_path: str,
     *,
-    models_root: str = "models",
-    routing_path: Path = _ROUTING_PATH,
+    models_root: str | None = None,
+    routing_path: Path | None = None,
 ) -> None:
     """
     Write a scaffold definition.py with TODO comments when generation fails
     or the framework is unrecognised.  The file is valid Python but raises
     NotImplementedError at runtime until the developer fills in the TODOs.
     """
-    dest_dir = Path(models_root) / answers.name / answers.version
+    dest_dir = models_dir(models_root) / answers.name / answers.version
     dest_dir.mkdir(parents=True, exist_ok=True)
 
     artifact_filename = Path(artifact_path).name
@@ -236,9 +254,9 @@ def write_scaffold(
     definition_path = dest_dir / "definition.py"
     definition_path.write_text(source, encoding="utf-8")
 
-    _patch_routing(routing_path, answers.name, answers.version, answers.routing)
+    routing_target = _write_routing(routing_path, answers.name, answers.version, answers.routing)
 
     print("\nScaffold written. Complete the TODOs before deploying.")
     print(f"  {dest_dir}/definition.py  [scaffold — fill in load() and predict()]")
     print(f"  {dest_dir}/{artifact_filename}")
-    print(f"  {routing_path}  [patched]")
+    print(f"  {routing_target}  [updated]")

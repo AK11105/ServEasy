@@ -3,8 +3,18 @@ import hashlib
 from typing import Tuple
 
 class RoutingService:
-    def __init__(self, routes: dict):
+    def __init__(self, routes: dict, overrides=None):
+        """routes: built-in rules. overrides: optional callable returning rules (by model
+        name) that win over the built-ins, e.g. the routes file written by `serveasy deploy`."""
         self._routes = routes
+        self._overrides = overrides
+
+    def _route_for(self, model: str):
+        if self._overrides is not None:
+            override = self._overrides().get(model)
+            if override:
+                return override
+        return self._routes.get(model)
     
     def resolve(
         self,
@@ -20,7 +30,7 @@ class RoutingService:
         if requested_version:
             return model, requested_version
         
-        route = self._routes.get(model)
+        route = self._route_for(model)
         if not route:
             raise ValueError(f"No routing configuration for model '{model}'")
         
@@ -31,7 +41,7 @@ class RoutingService:
         
         if strategy == "canary":
             pct = route["canary_percent"]
-            if random.randint(1, 100) < pct:
+            if random.randint(1, 100) <= pct:
                 return model, route["canary"]
             return model, route["primary"]
         

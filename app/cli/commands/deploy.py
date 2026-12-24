@@ -19,6 +19,7 @@ from app.cli.core.interpreter import apply_interpretation, interpret
 from app.cli.core.prompts import DeployAnswers, _is_interactive, collect_answers
 from app.cli.core.spec_builder import build_deployment_spec
 from app.cli.core.validator import ValidationResult, build_definition_source, validate_pipeline
+from app.config.paths import models_dir
 from app.core import context
 from app.core.logging import get_logger
 
@@ -58,7 +59,7 @@ def _print_metadata(meta: ArtifactMetadata) -> None:
 
 def print_preview(answers: DeployAnswers, artifact_path: str, dry_run: bool = False) -> None:
     artifact_filename = Path(artifact_path).name
-    dest_dir = f"models/{answers.name}/{answers.version}"
+    dest_dir = f"{models_dir().as_posix()}/{answers.name}/{answers.version}"
     tag = "[dim](dry run — not written)[/dim]" if dry_run else "[green][new][/green]"
 
     table = Table(title="[bold]Preview[/bold]", show_header=False, box=None, padding=(0, 2))
@@ -66,7 +67,7 @@ def print_preview(answers: DeployAnswers, artifact_path: str, dry_run: bool = Fa
     table.add_column()
     table.add_row(f"{dest_dir}/definition.py", tag)
     table.add_row(f"{dest_dir}/{artifact_filename}", tag)
-    table.add_row("app/config/routing.py", "[dim](dry run — not patched)[/dim]" if dry_run else "[green][patched][/green]")
+    table.add_row("routing rule", "[dim](dry run — not written)[/dim]" if dry_run else "[green][updated][/green]")
     table.add_row("Model", f"{answers.name}:{answers.version}")
     table.add_row("Device", answers.device)
     table.add_row("Routing", answers.routing)
@@ -317,7 +318,7 @@ def run_deploy(
         )
         sys.exit(1)
 
-    definition_path = f"models/{answers.name}/{answers.version}/definition.py"
+    definition_path = f"{models_dir().as_posix()}/{answers.name}/{answers.version}/definition.py"
     logger.info(
         event="DeploymentCompleted", component=_COMPONENT, deployment_id=deployment_id,
         model=answers.name, version=answers.version, definition_path=definition_path,

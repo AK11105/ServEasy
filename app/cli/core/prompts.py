@@ -7,6 +7,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.config.paths import models_dir
+
 
 def _is_interactive() -> bool:
     """Return True only when running in a real interactive terminal."""
@@ -42,19 +44,19 @@ class DeployAnswers:
         _validate_path_component("--version", self.version)
 
 
-def _next_version(name: str, models_root: str = "models") -> str:
+def _next_version(name: str, models_root: str | None = None) -> str:
     """Return the next auto-incremented version for a model name."""
-    model_dir = Path(models_root) / name
+    model_dir = models_dir(models_root) / name
     if not model_dir.exists():
         return "v1"
-    existing = sorted(
-        d.name for d in model_dir.iterdir()
+    numbers = [
+        int(d.name[1:]) for d in model_dir.iterdir()
         if d.is_dir() and re.fullmatch(r"v\d+", d.name)
-    )
-    if not existing:
+    ]
+    if not numbers:
         return "v1"
-    last_num = int(existing[-1][1:])
-    return f"v{last_num + 1}"
+    # numeric, not lexical: "v10" must sort after "v9"
+    return f"v{max(numbers) + 1}"
 
 
 def _derive_name(artifact_path: str) -> str:
@@ -92,7 +94,7 @@ def collect_answers(
     routing: str | None = None,
     sample_input: str | None = None,
     allow_load: bool = False,
-    models_root: str = "models",
+    models_root: str | None = None,
     yes: bool = False,
 ) -> DeployAnswers:
     """
@@ -192,11 +194,11 @@ def collect_answers(
 def print_preview(answers: DeployAnswers, artifact_path: str) -> None:
     """Print the files that would be written."""
     artifact_filename = Path(artifact_path).name
-    dest_dir = f"models/{answers.name}/{answers.version}"
+    dest_dir = f"{models_dir().as_posix()}/{answers.name}/{answers.version}"
     print("\n[Preview]")
     print(f"  {dest_dir}/definition.py          [new]")
     print(f"  {dest_dir}/{artifact_filename}    [copied]")
-    print(f"  app/config/routing.py              [patched]")
+    print(f"  routing rule                       [updated]")
     print(f"\n  Model:   {answers.name}:{answers.version}")
     print(f"  Device:  {answers.device}")
     print(f"  Routing: {answers.routing}")

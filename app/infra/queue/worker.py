@@ -26,6 +26,7 @@ async def run_inference(ctx: dict, job_id: str, model: str, version: str, payloa
     _events.info(event="AsyncJobStarted", component=_COMPONENT, job_id=job_id)
     start = time.time()
     try:
+        registry.refresh_if_changed(model, version)
         pipeline = registry.get(model, version)
         result = pipeline.run(payload)
         await job_service.mark_succeeded(uid, result)
@@ -55,6 +56,7 @@ async def run_batch_inference(
     _events.info(event="AsyncJobStarted", component=_COMPONENT, job_id=job_id)
     start = time.time()
     try:
+        registry.refresh_if_changed(model, version)
         pipeline = registry.get(model, version)
         result = pipeline.run_batch(payloads)
         await job_service.mark_succeeded(uid, result)

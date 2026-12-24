@@ -1,6 +1,6 @@
-import importlib.util
 import logging
 import threading
+import types
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -8,6 +8,7 @@ from typing import Dict, Tuple, List, Callable, Optional
 
 from app.domain.pipelines import InferencePipeline
 from app.domain.definitions import echo_v1, echo_v2
+from app.config.paths import models_dir as resolve_models_dir
 from app.core.logging import get_logger
 
 logger = logging.getLogger(__name__)
@@ -17,6 +18,25 @@ _COMPONENT = "ModelRegistry"
 
 class ModelNotFoundError(Exception):
     pass
+
+
+def _load_definition_file(definition_file: Path) -> Tuple[Tuple[str, str], Callable]:
+    """
+    Execute one definition.py from disk and return ((MODEL_NAME, MODEL_VERSION), build_pipeline).
+
+    The module is executed fresh on every call (it is not cached in sys.modules), so
+    edits to the file are picked up. Raises if the file is invalid.
+    """
+    # Compile from source on every call. The normal import machinery would reuse a cached
+    # .pyc keyed on the file's mtime (whole seconds) and size, which can serve stale code
+    # after a quick edit that keeps the file size the same.
+    module = types.ModuleType(
+        f"_discovered.{definition_file.parent.parent.name}.{definition_file.parent.name}"
+    )
+    module.__file__ = str(definition_file)
+    code = compile(definition_file.read_text(encoding="utf-8"), str(definition_file), "exec")
+    exec(code, module.__dict__)
+    return (module.MODEL_NAME, module.MODEL_VERSION), module.build_pipeline
 
 
 def _discover_definitions(models_dir: Path) -> Dict[Tuple[str, str], Callable]:
@@ -33,15 +53,9 @@ def _discover_definitions(models_dir: Path) -> Dict[Tuple[str, str], Callable]:
         return found
 
     for definition_file in sorted(models_dir.glob("*/*/definition.py")):
-        spec = importlib.util.spec_from_file_location(
-            f"_discovered.{definition_file.parent.parent.name}.{definition_file.parent.name}",
-            definition_file,
-        )
-        module = importlib.util.module_from_spec(spec)
         try:
-            spec.loader.exec_module(module)
-            key = (module.MODEL_NAME, module.MODEL_VERSION)
-            found[key] = module.build_pipeline
+            key, build = _load_definition_file(definition_file)
+            found[key] = build
         except Exception as exc:
             logger.warning("Failed to load definition %s: %s", definition_file, exc)
 
@@ -65,11 +79,13 @@ class ModelRegistry:
 
     def __init__(
         self,
-        models_dir: str | Path = "models",
+        models_dir: str | Path | None = None,
         max_loaded: Optional[int] = None,
     ):
         self._max_loaded = max_loaded
-        self._models_dir = Path(models_dir)
+        self._models_dir = resolve_models_dir(models_dir)
+        # key -> (definition file, mtime at load); used to detect edits
+        self._sources: Dict[Tuple[str, str], Tuple[Path, float]] = {}
         # OrderedDict used as an LRU cache: most-recently-used at the end.
         self._pipelines: OrderedDict[Tuple[str, str], InferencePipeline] = OrderedDict()
         self._definitions: Dict[Tuple[str, str], Callable] = {
@@ -78,6 +94,7 @@ class ModelRegistry:
         }
         # Discovered definitions override built-ins on key collision
         self._definitions.update(_discover_definitions(self._models_dir))
+        self._remember_sources()
 
         self._locks: Dict[Tuple[str, str], threading.Lock] = {
             key: threading.Lock() for key in self._definitions
@@ -90,6 +107,65 @@ class ModelRegistry:
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
+
+    def _remember_sources(self) -> None:
+        """Record each discovered definition's file and mtime (for change detection)."""
+        for definition_file in sorted(self._models_dir.glob("*/*/definition.py")) if self._models_dir.is_dir() else []:
+            name, version = definition_file.parent.parent.name, definition_file.parent.name
+            try:
+                self._sources[(name, version)] = (definition_file, definition_file.stat().st_mtime)
+            except OSError:
+                pass
+
+    def _refresh_definition(self, key: Tuple[str, str]) -> bool:
+        """
+        Re-read one definition from disk. Returns True if a definition was (re)loaded.
+        Looks at models_dir/<name>/<version>/definition.py first, then falls back to a
+        full scan (a definition's MODEL_NAME/MODEL_VERSION may differ from its folder).
+        """
+        direct = self._models_dir / key[0] / key[1] / "definition.py"
+        if direct.is_file():
+            try:
+                found_key, build = _load_definition_file(direct)
+            except Exception as exc:
+                logger.warning("Failed to reload definition %s: %s", direct, exc)
+                return False
+            with self._lru_lock:
+                self._definitions[found_key] = build
+                self._locks.setdefault(found_key, threading.Lock())
+                self._sources[key] = (direct, direct.stat().st_mtime)
+            return found_key == key
+        discovered = _discover_definitions(self._models_dir).get(key)
+        if discovered is None:
+            return False
+        with self._lru_lock:
+            self._definitions[key] = discovered
+            self._locks.setdefault(key, threading.Lock())
+        return True
+
+    def refresh_if_changed(self, model_name: str, version: str) -> bool:
+        """
+        Reload a model when its definition.py changed on disk since it was loaded.
+        Cheap (one stat call). Returns True if it reloaded. Used by the async worker so a
+        deployed or fixed model is picked up without restarting the worker.
+        """
+        key = (model_name, version)
+        src = self._sources.get(key)
+        if src is None:
+            # Not seen at startup: maybe deployed since. Only reload if it exists on disk now.
+            if (self._models_dir / model_name / version / "definition.py").is_file():
+                self.reload(model_name, version)
+                return True
+            return False
+        path, mtime = src
+        try:
+            current = path.stat().st_mtime
+        except OSError:
+            return False
+        if current != mtime:
+            self.reload(model_name, version)
+            return True
+        return False
 
     def _evict_if_needed(self) -> None:
         """Evict the LRU pipeline if the cache is over the limit. Caller holds _lru_lock."""
@@ -120,9 +196,11 @@ class ModelRegistry:
     def get(self, model_name: str, version: str) -> InferencePipeline:
         key = (model_name, version)
         if key not in self._definitions:
-            raise ModelNotFoundError(
-                f"Model '{model_name}' with version '{version}' not found."
-            )
+            # Deployed after startup? Look on disk once before giving up.
+            if not self._refresh_definition(key) or key not in self._definitions:
+                raise ModelNotFoundError(
+                    f"Model '{model_name}' with version '{version}' not found."
+                )
 
         with self._lru_lock:
             if key in self._pipelines:
@@ -149,7 +227,8 @@ class ModelRegistry:
         """
         Hot-reload a single pipeline.
 
-        Evicts the cached pipeline (if any) and rebuilds it from its definition.
+        Re-reads its definition.py from disk (so code edits take effect), evicts the
+        cached pipeline (if any) and rebuilds it.
         Thread-safe: in-flight requests using the old pipeline complete normally;
         subsequent requests get the new one.
 
@@ -161,15 +240,12 @@ class ModelRegistry:
         not found on disk.
         """
         key = (model_name, version)
-        if key not in self._definitions:
-            discovered = _discover_definitions(self._models_dir).get(key)
-            if discovered is None:
-                raise ModelNotFoundError(
-                    f"Model '{model_name}' with version '{version}' not found."
-                )
-            with self._lru_lock:
-                self._definitions[key] = discovered
-                self._locks.setdefault(key, threading.Lock())
+        # Always re-read the definition from disk so edited code takes effect.
+        refreshed = self._refresh_definition(key)
+        if not refreshed and key not in self._definitions:
+            raise ModelNotFoundError(
+                f"Model '{model_name}' with version '{version}' not found."
+            )
 
         with self._locks[key]:
             # Drop from cache so the next get() rebuilds

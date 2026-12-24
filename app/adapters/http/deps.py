@@ -65,7 +65,8 @@ def get_job_service() -> JobService:
 
 @lru_cache
 def get_routing_service() -> RoutingService:
-    return RoutingService(ROUTES)
+    from app.services.routing_store import live_overrides
+    return RoutingService(ROUTES, overrides=live_overrides())
 
 
 @lru_cache
