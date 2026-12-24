@@ -144,16 +144,18 @@ def _():
     assert "MAX_BYTES = 1_000_000" in src("app/adapters/http/middleware/payload_guard.py")
 
 
-@claim("api.noroute.500", "Omitting version for a model with no routing rule returns 500")
+@claim("api.noroute.400", "Omitting version for a model with no routing rule returns 400 with a message naming the model")
 def _():
-    eq(client().post("/predict", json={"model": "nomodel", "data": 1}, headers=A).status_code, 500)
+    r = client().post("/predict", json={"model": "nomodel", "data": 1}, headers=A)
+    eq(r.status_code, 400)
+    assert "nomodel" in r.json()["detail"], r.json()
 
 
-@claim("api.scope.500", "A key lacking the predict or read_models scope gets 500, not 403")
+@claim("api.scope.403", "A key lacking the predict or read_models scope gets 403")
 def _():
     c = client()
-    eq(c.post("/predict", json={**ECHO, "data": 1}, headers={"X-API-Key": "read-only"}).status_code, 500, "predict")
-    eq(c.get("/models", headers={"X-API-Key": "pred-only"}).status_code, 500, "models")
+    eq(c.post("/predict", json={**ECHO, "data": 1}, headers={"X-API-Key": "read-only"}).status_code, 403, "predict")
+    eq(c.get("/models", headers={"X-API-Key": "pred-only"}).status_code, 403, "models")
 
 
 @claim("api.scope.admin", "A key lacking the admin scope gets 403 on /admin/* and /debug/*")
@@ -207,10 +209,14 @@ def _():
     eq(client().get(f"/predict/async/{r.json()['job_id']}", headers=K).json()["result"], [1, 2])
 
 
-@claim("api.async.noversion.500", "Async endpoints do not apply routing: omitting version returns 500")
+@claim("api.async.routing", "Async endpoints apply routing like /predict: omitting version resolves it, and an unroutable model returns 400")
 def _():
-    eq(client().post("/predict/async", json={"model": "echo", "data": 1}, headers=A).status_code, 500)
-    eq(client().post("/predict/async/batch", json={"model": "echo", "items": [1]}, headers=A).status_code, 500)
+    r = client().post("/predict/async", json={"model": "echo", "data": 1}, headers=A)
+    eq(r.status_code, 200)
+    r = client().post("/predict/async/batch", json={"model": "echo", "items": [1]}, headers=A)
+    eq(r.status_code, 200)
+    eq(client().post("/predict/async", json={"model": "nomodel", "data": 1}, headers=A).status_code, 400)
+    eq(client().post("/predict/async/batch", json={"model": "nomodel", "items": [1]}, headers=A).status_code, 400)
 
 
 @claim("api.async.unknown.404", "GET /predict/async/{unknown id} returns 404")
@@ -228,16 +234,25 @@ def _():
     assert j["error_message"]
 
 
-@claim("api.jobs", "GET /jobs/{id} returns job_id, status, model, version, created_at for any valid key")
+@claim("api.jobs", "GET /jobs/{id} returns job_id, status, model, version, created_at to the tenant that owns the job (predict scope)")
 def _():
-    r = client().get(f"/jobs/{globals()['_JOB']}", headers={"X-API-Key": "any-key"})
+    r = client().get(f"/jobs/{globals()['_JOB']}", headers=K)
     eq(r.status_code, 200)
     eq(sorted(r.json()), sorted("job_id status model version created_at".split()))
+    eq(client().get(f"/jobs/{globals()['_JOB']}", headers={"X-API-Key": "any-key"}).status_code, 403, "no predict scope")
 
 
-@claim("api.jobs.unknown.500", "GET /jobs/{unknown id} returns 500 (not 404); a malformed id returns 422")
+@claim("api.jobs.tenant", "A job is visible only to the tenant that created it (another tenant gets 404); admin keys can read any job")
 def _():
-    eq(client().get(f"/jobs/{NOUUID}", headers=K).status_code, 500)
+    job = globals()["_JOB"]
+    eq(client().get(f"/jobs/{job}", headers={"X-API-Key": "pred-only"}).status_code, 404, "jobs other tenant")
+    eq(client().get(f"/predict/async/{job}", headers={"X-API-Key": "pred-only"}).status_code, 404, "async other tenant")
+    eq(client().get(f"/jobs/{job}", headers=A).status_code, 200, "admin")
+
+
+@claim("api.jobs.unknown.404", "GET /jobs/{unknown id} returns 404; a malformed id returns 422")
+def _():
+    eq(client().get(f"/jobs/{NOUUID}", headers=K).status_code, 404)
     eq(client().get("/jobs/not-a-uuid", headers=K).status_code, 422)
 
 
@@ -298,10 +313,12 @@ def _():
     eq(codes, [200, 200, 429, 429])
 
 
-@claim("rate.batch.none", "/predict/batch and the async endpoints are not rate limited")
+@claim("rate.batch", "/predict/batch allows 5 requests per second per tenant; /predict/async allows 10 and /predict/async/batch 5; then 429")
 def _():
     codes = [client().post("/predict/batch", json={**ECHO, "items": [1]}, headers={"X-API-Key": "lim-batch"}).status_code for _ in range(25)]
-    eq(set(codes), {200})
+    assert codes[:5] == [200] * 5 and 429 in codes, codes
+    s = src("app/adapters/http/middleware/rate_limit.py")
+    assert '"/predict/async": make_rate_limiter(rate=10' in s and '"/predict/async/batch": make_rate_limiter(rate=5' in s
 
 
 @claim("rate.header", "Authenticated responses carry X-RateLimit-Mode (local without Redis)")
@@ -325,15 +342,15 @@ def _():
     eq(RoutingService({}).resolve("m", "v9", None), ("m", "v9"))
 
 
-@claim("route.canary.offbyone", "A canary_percent of N sends N-1 percent to the canary (10 gives about 9)")
+@claim("route.canary.exact", "A canary_percent of N sends N percent of requests to the canary (10 gives about 10, 100 gives all)")
 def _():
     from app.services.routing_service import RoutingService
     s = RoutingService({"m": {"strategy": "canary", "primary": "a", "canary": "b", "canary_percent": 10}})
     n = 40000
     share = sum(s.resolve("m", None, None)[1] == "b" for _ in range(n)) / n
-    assert 0.080 < share < 0.100, share
+    assert 0.09 < share < 0.11, share
     s100 = RoutingService({"m": {"strategy": "canary", "primary": "a", "canary": "b", "canary_percent": 100}})
-    assert any(s100.resolve("m", None, None)[1] == "a" for _ in range(5000)), "100 should still leak to primary"
+    assert all(s100.resolve("m", None, None)[1] == "b" for _ in range(5000))
 
 
 @claim("route.ab.sticky", "A/B routing hashes the request ID with SHA-256: the same ID always gets the same version")
@@ -471,7 +488,7 @@ def _():
 # ------------------------------------------------------------ config / env
 APP_ENV = ["API_KEYS", "ENV", "DATABASE_URL", "REDIS_URL", "SQLITE_DB_PATH", "CPU_EXECUTOR_WORKERS", "GPU_EXECUTOR_WORKERS",
            "LOG_LEVEL", "LOG_ERROR_FILE", "LOG_DB_PATH", "LOG_RETENTION_DAYS", "OTEL_EXPORTER_OTLP_ENDPOINT",
-           "OTEL_SERVICE_NAME", "GROQ_API_KEY", "SERVEASY_LLM_MODEL"]
+           "OTEL_SERVICE_NAME", "GROQ_API_KEY", "SERVEASY_LLM_MODEL", "MODELS_DIR", "ROUTING_FILE"]
 COMPOSE_ENV = ["POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "REDIS_PASSWORD", "API_MEMORY_LIMIT", "GRAFANA_PASSWORD"]
 
 
@@ -507,10 +524,12 @@ def _():
     assert "load_dotenv" in src("app/core/logging.py")
 
 
-@claim("env.modelsdir", "MODELS_DIR is set in the Dockerfile but never read by the code")
+@claim("env.modelsdir", "MODELS_DIR (default models) is read by both the server and the CLI; ROUTING_FILE overrides <models dir>/routes.json")
 def _():
-    assert "MODELS_DIR" in src("Dockerfile")
-    assert "MODELS_DIR" not in all_app_source()
+    s = src("app/config/paths.py")
+    assert 'environ.get("MODELS_DIR")' in s and 'environ.get("ROUTING_FILE")' in s and '"routes.json"' in s
+    assert "resolve_models_dir" in src("app/domain/registry/registry.py")
+    assert "models_dir" in src("app/cli/core/writer.py")
 
 
 @claim("auth.format", "API_KEYS entries are key:tenant:scope,scope separated by semicolons")
@@ -576,7 +595,7 @@ def _():
 
 
 # ------------------------------------------------------------ reload & gate
-@claim("reload.noedit", "Reload does not pick up edits to an already registered definition.py")
+@claim("reload.edit", "Reload re-reads an edited definition.py from disk")
 def _():
     d = TMP / "reloadcheck"
     (d / "models/r/v1").mkdir(parents=True)
@@ -606,7 +625,7 @@ with TestClient(app, raise_server_exceptions=False) as c:
     print("RESULT", c.post("/predict", headers=H, json={{"model": "r", "version": "v1", "data": 1}}).json())
 '''
     out = run_py(code, {"API_KEYS": "admin-key:t:predict,admin"}, cwd=d)
-    assert "RELOAD 200" in out.stdout and "'old'" in out.stdout, out.stdout + out.stderr[-400:]
+    assert "RELOAD 200" in out.stdout and "'edited'" in out.stdout, out.stdout + out.stderr[-400:]
 
 
 @claim("cli.gate.bypass", "KNOWN BUG: a pickle with an unrecognised extension is deserialized by the CLI inspector even without --allow-load")
@@ -650,24 +669,24 @@ inspect_artifact("artifact.pkl", allow_load=False)
     assert not marker.exists()
 
 
-@claim("cli.nextversion", "KNOWN BUG: auto-versioning sorts as text, so once v10 exists it proposes v10 again")
+@claim("cli.nextversion", "Auto-versioning is numeric: with v1..v10 present the next version is v11")
 def _():
     from app.cli.core.prompts import _next_version
     root = TMP / "vers"
     for i in range(1, 11):
         (root / "m" / f"v{i}").mkdir(parents=True)
-    eq(_next_version("m", str(root)), "v10")
+    eq(_next_version("m", str(root)), "v11")
     eq(_next_version("fresh", str(root)), "v1")
 
 
-@claim("cli.canary.entry", "KNOWN BUG: --routing canary writes the new version as both primary and canary at 10 percent")
+@claim("cli.canary.entry", "--routing canary makes the previously routed version primary and the new one the canary at 10 percent; ab splits 50/50; with no earlier version either falls back to static")
 def _():
-    from app.cli.core.writer import _routing_entry
-    e = _routing_entry("m", "v3", "canary")
-    assert '"primary": "v3"' in e and '"canary": "v3"' in e and "10" in e, e
-    ab = _routing_entry("m", "v3", "ab")
-    assert '"v3": 100' in ab, ab
-    assert '"version": "v3"' in _routing_entry("m", "v3", "static")
+    from app.services.routing_store import build_entry
+    prev = {"strategy": "static", "version": "v2"}
+    eq(build_entry("v3", "canary", prev)[0], {"strategy": "canary", "primary": "v2", "canary": "v3", "canary_percent": 10})
+    eq(build_entry("v3", "ab", prev)[0], {"strategy": "ab", "variants": {"v2": 50, "v3": 50}})
+    eq(build_entry("v1", "canary", None)[0], {"strategy": "static", "version": "v1"})
+    eq(build_entry("v3", "static", prev)[0], {"strategy": "static", "version": "v3"})
 
 
 @claim("cli.device.notsaved", "KNOWN BUG: --device is not persisted; the writer never touches execution.py")
@@ -1012,12 +1031,12 @@ with TestClient(app, raise_server_exceptions=False) as c:
     globals()["_VALIDATOR_OUT"] = out.stdout
 
 
-@claim("api.validator.500", "A validator that raises ValidationError makes the request fail with 500, not 400")
+@claim("api.validator.400", "A validator that raises ValidationError makes the request fail with 400 and an Invalid input message")
 def _():
-    assert "VALIDATOR 500" in globals().get("_VALIDATOR_OUT", ""), globals().get("_VALIDATOR_OUT")
+    assert "VALIDATOR 400" in globals().get("_VALIDATOR_OUT", ""), globals().get("_VALIDATOR_OUT")
 
 
-@claim("reload.discover", "Reload picks up a model added after the server started (the models folder is rescanned)")
+@claim("reload.discover", "A model added after the server started is found on its first request; reload also picks it up")
 def _():
     d = TMP / "defcheck2"
     (d / "models").mkdir(parents=True)
@@ -1034,13 +1053,13 @@ with TestClient(app, raise_server_exceptions=False) as c:
     print("AFTER", c.post("/predict", headers=H, json={{"model": "dd", "version": "v1", "data": 2}}).json())
 """
     out = run_py(code, {"API_KEYS": "admin-key:t:predict,read_models,admin"}, cwd=d)
-    assert "BEFORE 400" in out.stdout and "RELOAD 200" in out.stdout and "'result': 4" in out.stdout, out.stdout + out.stderr[-500:]
+    assert "BEFORE 200" in out.stdout and "RELOAD 200" in out.stdout and "'result': 4" in out.stdout, out.stdout + out.stderr[-500:]
 
 
-@claim("worker.noreload", "The arq worker has no reload mechanism: it loads models once at start")
+@claim("worker.refresh", "The arq worker checks a model's definition.py for changes before each job and reloads it if it changed")
 def _():
-    s = src("app/infra/queue/worker.py").lower()
-    assert "reload" not in s and "registry" in s
+    s = src("app/infra/queue/worker.py")
+    assert s.count("refresh_if_changed") >= 2
 
 
 @claim("arch.layering", "Services and the domain never import from the HTTP layer or FastAPI")
@@ -1057,10 +1076,22 @@ def _():
     assert "X-RateLimit-Mode" in s and '"local"' in s and '"distributed"' in s
 
 
-@claim("route.readonce", "Routing rules are read once at startup, so editing routing.py needs a restart")
+@claim("route.live", "Routing rules written by deploy live in <models dir>/routes.json and take effect without a restart; they override the built-in ROUTES")
 def _():
     s = src("app/adapters/http/deps.py")
-    assert "return RoutingService(ROUTES)" in s and "lru_cache" in s
+    assert "live_overrides" in s
+    from app.services import routing_store
+    import os
+    f = TMP / "live-routes.json"
+    os.environ["ROUTING_FILE"] = str(f)
+    try:
+        from app.services.routing_service import RoutingService
+        svc = RoutingService({"m": {"strategy": "static", "version": "v1"}}, overrides=routing_store.live_overrides())
+        eq(svc.resolve("m", None, None), ("m", "v1"))
+        routing_store.upsert("m", {"strategy": "static", "version": "v9"})
+        eq(svc.resolve("m", None, None), ("m", "v9"))
+    finally:
+        os.environ.pop("ROUTING_FILE", None)
 
 
 @claim("api.ready.503", "/ready returns 503 with {\"status\": \"loading\"} until models are loaded; a model that failed to load is skipped by the check")

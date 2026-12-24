@@ -29,9 +29,9 @@ GRAFANA_PASSWORD=&lt;strong password&gt;</code></pre>
 <p data-claim="ops.override">A plain <code>docker compose up</code> (and <code>dev.sh</code>) also loads <code>docker-compose.override.yml</code>, which enables <code>--reload</code> and mounts your source. Naming the base file explicitly skips it.</p>
 <p data-claim="ops.compose.services">Services: <code>postgres</code>, <code>redis</code>, <code>api</code> and <code>worker</code>. Add <code>--profile observability</code> for Prometheus and Grafana.</p></li>
 <li><h3>Mount your models</h3>
-<p data-claim="env.modelsdir">Models are not baked into the image, and <code>MODELS_DIR</code> is ignored.</p>
+<p data-claim="env.modelsdir">Models are not baked into the image. <code>MODELS_DIR</code> tells the server and CLI where they are.</p>
 <p data-claim="ops.models.mount">The Compose file already mounts <code>./models</code> into <code>/app/models</code> for both the <code>api</code> and the <code>worker</code>. Put your model folders there.</p>
-<p data-claim="worker.noreload reload.noedit">After adding a model, call the admin reload for the API and restart the worker. Editing an already-loaded definition needs a restart of both.</p></li>
+<p data-claim="worker.refresh reload.edit">A model added or edited on the mounted folder is picked up by the API on its next request (or through the admin reload) and by the worker before its next job. No restart is needed.</p></li>
 <li><h3>Put TLS in front</h3>
 <p>The stack has no reverse proxy. Terminate TLS with your own (nginx, Caddy, a cloud load balancer) and forward to port 8000.</p></li>
 <li><h3>Check it</h3>
@@ -51,7 +51,7 @@ GRAFANA_PASSWORD=&lt;strong password&gt;</code></pre>
 
 <h2 id="what-to-hide">What to keep private</h2>
 <p data-claim="api.public"><code>/metrics</code>, <code>/docs</code>, <code>/openapi.json</code> and <code>/playground</code> need no API key. Restrict them at your proxy. <span data-claim="api.scope.admin"><code>/admin/*</code> and <code>/debug/*</code> do require the <code>admin</code> scope</span>, but there is no reason for them to be reachable from the internet either.</p>
-<p data-claim="rate.batch.none">Only <code>/predict</code> and <code>/models</code> are rate limited. Add limits for batch and async routes at the proxy.</p>
+<p data-claim="rate.batch">Rate limits cover <code>/predict</code>, <code>/predict/batch</code>, <code>/predict/async</code>, <code>/predict/async/batch</code> and <code>/models</code>. Without <code>REDIS_URL</code> they are per process.</p>
 
 <h2 id="things-that-behave-differently-at-scale">Things that behave differently at scale</h2>
 <ul>

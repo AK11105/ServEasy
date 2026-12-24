@@ -16,7 +16,7 @@ desc: Submit a prediction as a background job and poll for the result. How the q
   -d '{"model": "echo", "version": "v1", "data": "hello"}'
 # {"job_id":"3f1c…"}</code></pre>
 <p data-claim="api.async.submit">The response is <code>200</code> (not 202) with only a <code>job_id</code>.</p>
-<div class="callout warn"><b>!</b><div><p data-claim="api.async.noversion.500"><strong>Always send <code>version</code>.</strong> Async endpoints do not apply routing, and leaving it out returns <code>500</code>.</p></div></div></li>
+<div class="callout warn"><b>!</b><div><p data-claim="api.async.routing">Async endpoints apply <a href="traffic.html">routing</a> like <code>/predict</code>. Send <code>version</code> to pin one; leave it out and the rule decides. With neither, you get <code>400</code>.</p></div></div></li>
 <li><h3>Poll</h3>
 <pre><code>curl http://localhost:8000/predict/async/3f1c… -H "X-API-Key: dev-key"</code></pre>
 <pre><code>{
@@ -56,11 +56,11 @@ desc: Submit a prediction as a background job and poll for the result. How the q
 </tbody></table></div>
 <p data-claim="worker.cmd">Start a worker with:</p>
 <pre><code>arq app.infra.queue.worker.WorkerSettings</code></pre>
-<p data-claim="worker.noreload">The worker loads models when it starts and never reloads. Restart it after deploying a model.</p>
+<p data-claim="worker.refresh">Before each job the worker checks the model's <code>definition.py</code> and reloads it if it changed, so a redeployed model needs no worker restart.</p>
 
 <h2 id="stuck-jobs">Stuck jobs</h2>
 <p data-claim="job.reaper.startup job.worker">A job still <code>running</code> after 10 minutes is marked <code>failed</code> when the API server starts, and by a cron job in the worker every 10 minutes.</p>
 
 <h2 id="who-can-read-a-job">Who can read a job</h2>
 <p data-claim="api.jobs"><code>GET /jobs/{id}</code> returns <code>job_id, status, model, version, created_at</code> to <strong>any valid API key, even one from another tenant</strong>. Job IDs are unguessable UUIDs, so treat them as secrets. <code>GET /predict/async/{id}</code> needs the <code>predict</code> scope and also adds <code>result</code> and <code>error_message</code>.</p>
-<p data-claim="api.jobs.unknown.500">An unknown ID on <code>/jobs/{id}</code> returns <code>500</code>, not 404. On <code>/predict/async/{id}</code> it is a proper <code>404</code>.</p>
+<p data-claim="api.jobs.unknown.404 api.jobs.tenant">An unknown ID returns <code>404</code> on both <code>/jobs/{id}</code> and <code>/predict/async/{id}</code>. So does a job that belongs to another tenant. Admin keys can read any job.</p>

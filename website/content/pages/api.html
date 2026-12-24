@@ -31,7 +31,7 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <thead><tr><th>Situation</th><th>Result</th></tr></thead>
 <tbody>
 <tr data-claim="api.auth.401"><td>Missing or unknown key</td><td><code>401</code></td></tr>
-<tr data-claim="api.scope.500"><td>Valid key without <code>predict</code> or <code>read_models</code></td><td><code>500</code> (not 403: a known bug)</td></tr>
+<tr data-claim="api.scope.403"><td>Valid key without <code>predict</code> or <code>read_models</code></td><td><code>403</code></td></tr>
 <tr data-claim="api.scope.admin"><td>Valid key without <code>admin</code> on <code>/admin/*</code>, <code>/debug/*</code></td><td><code>403</code></td></tr>
 <tr data-claim="api.schema.422"><td>Body does not match the schema</td><td><code>422</code></td></tr>
 <tr data-claim="api.payload.413"><td>POST body over 1,000,000 bytes</td><td><code>413</code></td></tr>
@@ -40,7 +40,7 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <tr data-claim="rate.header"><td>Header <code>X-RateLimit-Mode</code></td><td><code>local</code> (or <code>distributed</code> with Redis) on authenticated responses</td></tr>
 </tbody></table></div>
 <h3 id="rate-limits">Rate limits</h3>
-<p data-claim="rate.predict rate.models rate.batch.none ops.limits.thresholds">Limits are counted per tenant on exact paths: <code>/predict</code> allows 10 per second and <code>/models</code> allows 2 per second. Nothing else is limited, including <code>/predict/batch</code> and every async route.</p>
+<p data-claim="rate.predict rate.models rate.batch ops.limits.thresholds">Limits are counted per tenant on exact paths: <code>/predict</code> allows 10 per second, <code>/predict/async</code> 10, <code>/predict/batch</code> 5, <code>/predict/async/batch</code> 5 and <code>/models</code> 2. Anything over the limit gets <code>429</code>. Other routes are not limited.</p>
 
 <div class="endpoint" id="post-predict"><span class="method post">POST</span><h3 id="post-predict-h">/predict</h3><span class="chip scope">scope: predict</span></div>
 <p>One synchronous prediction.</p>
@@ -51,7 +51,7 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <thead><tr><th>Field</th><th>Required</th><th>Notes</th></tr></thead>
 <tbody>
 <tr><td><code>model</code></td><td>yes</td><td>Name from <code>GET /models</code></td></tr>
-<tr data-claim="route.explicit api.noroute.500"><td><code>version</code></td><td>no</td><td>If absent, <a href="traffic.html">routing</a> picks one; no rule gives <code>500</code></td></tr>
+<tr data-claim="route.explicit api.noroute.400"><td><code>version</code></td><td>no</td><td>If absent, <a href="traffic.html">routing</a> picks one; no rule gives <code>400</code></td></tr>
 <tr><td><code>data</code></td><td>yes</td><td>Any JSON value your preprocessor accepts</td></tr>
 </tbody></table></div>
 <p data-claim="api.predict">Response <code>200</code>: <code>{"result": …}</code>. No job ID is returned.</p>
@@ -64,7 +64,7 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <p data-claim="api.batch api.batch.bounds">Response <code>200</code>: <code>{"results": ["a", "b"]}</code> in input order. <code>items</code> must hold 1 to 256 entries; 0 or 257 gives <code>422</code>. <code>version</code> is optional here, as on <code>/predict</code>.</p>
 
 <div class="endpoint" id="post-predict-async"><span class="method post">POST</span><h3 id="post-predict-async-h">/predict/async</h3><span class="chip scope">scope: predict</span></div>
-<p data-claim="api.async.submit api.async.noversion.500">Same body as <code>/predict</code>, but <strong>send <code>version</code></strong>: routing is not applied and omitting it returns <code>500</code>. Response <code>200</code>: <code>{"job_id": "…"}</code>.</p>
+<p data-claim="api.async.submit api.async.routing">Same body as <code>/predict</code>. Routing applies like it does on <code>/predict</code>: leave <code>version</code> out and the rule decides; no rule gives <code>400</code>. Response <code>200</code>: <code>{"job_id": "…"}</code>.</p>
 <p data-claim="api.async.badversion">An unknown model or version is accepted, and the job then ends <code>failed</code>.</p>
 
 <div class="endpoint" id="post-predict-async-batch"><span class="method post">POST</span><h3 id="post-predict-async-batch-h">/predict/async/batch</h3><span class="chip scope">scope: predict</span></div>
@@ -77,7 +77,7 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 
 <div class="endpoint" id="get-jobs-job-id"><span class="method get">GET</span><h3 id="get-jobs-job-id-h">/jobs/{job_id}</h3><span class="chip scope">any valid key</span></div>
 <p data-claim="api.jobs">Returns <code>job_id, status, model, version, created_at</code> (no result). Any valid key can read any job, including another tenant's. Synchronous predictions create jobs too.</p>
-<p data-claim="api.jobs.unknown.500">Unknown ID: <code>500</code> (a known bug; the async status route returns <code>404</code>). A malformed ID: <code>422</code>.</p>
+<p data-claim="api.jobs.unknown.404 api.jobs.tenant">Unknown ID: <code>404</code>. A job created by another tenant also gives <code>404</code>, unless you use an admin key. A malformed ID: <code>422</code>.</p>
 
 <div class="endpoint" id="get-models"><span class="method get">GET</span><h3 id="get-models-h">/models</h3><span class="chip scope">scope: read_models</span></div>
 <p data-claim="api.models">Returns <code>{"models": [{"name": "echo", "version": "v1"}, …]}</code>. Limited to 2 requests per second.</p>
@@ -85,7 +85,7 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <div class="endpoint" id="post-admin-models-name-version-reload"><span class="method post">POST</span><h3 id="post-admin-models-name-version-reload-h">/admin/models/{name}/{version}/reload</h3><span class="chip scope">scope: admin</span></div>
 <pre><code>curl -X POST http://localhost:8000/admin/models/echo/v1/reload -H "X-API-Key: admin-key"</code></pre>
 <p data-claim="api.reload">Response <code>200</code>: <code>{"reloaded": true, "model": "echo", "version": "v1"}</code>. Unknown model: <code>404</code>.</p>
-<p data-claim="reload.discover reload.noedit">Reload finds models added after startup. For a model already loaded, it rebuilds the pipeline from the code <em>already imported</em>, so edits to <code>definition.py</code> are not picked up: restart instead. It affects only the process that received the call.</p>
+<p data-claim="reload.discover reload.edit">A model added after startup is found on its first request, so reload is optional there. Reload also re-reads an edited <code>definition.py</code> from disk and rebuilds the pipeline. It affects only the process that received the call.</p>
 
 <div class="endpoint" id="get-admin-models-memory"><span class="method get">GET</span><h3 id="get-admin-models-memory-h">/admin/models/memory</h3><span class="chip scope">scope: admin</span></div>
 <p data-claim="api.memory">Returns <code>{"loaded": n, "max_loaded": null, "models": […]}</code>. It lists names in least-recently-used order, not memory sizes. <code>max_loaded</code> is <code>null</code> (no limit) because the server never sets one.</p>
@@ -111,6 +111,9 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <tr><td><code>413</code></td><td data-claim="api.payload.413">Body over 1,000,000 bytes</td></tr>
 <tr><td><code>422</code></td><td data-claim="api.schema.422 api.batch.bounds">Schema mismatch, bad UUID, batch size outside 1 to 256</td></tr>
 <tr><td><code>429</code></td><td data-claim="rate.predict">Rate limit</td></tr>
-<tr><td><code>500</code></td><td><span data-claim="api.validator.500">Validator rejection</span>, <span data-claim="api.scope.500">missing <code>predict</code>/<code>read_models</code> scope</span>, <span data-claim="api.noroute.500">no routing rule</span>, <span data-claim="api.async.noversion.500">async without version</span>, <span data-claim="api.jobs.unknown.500">unknown <code>/jobs</code> id</span>, and any exception in the model</td></tr>
+<tr><td><code>400</code></td><td><span data-claim="api.validator.400">Validator rejection</span>, <span data-claim="api.noroute.400 api.async.routing">no version and no routing rule</span></td></tr>
+<tr><td><code>403</code></td><td><span data-claim="api.scope.403">Missing <code>predict</code>/<code>read_models</code> scope</span></td></tr>
+<tr><td><code>404</code></td><td><span data-claim="api.jobs.unknown.404">Unknown or foreign job id</span></td></tr>
+<tr><td><code>500</code></td><td>Any exception in the model</td></tr>
 <tr><td><code>503</code></td><td data-claim="api.ready.503"><code>/ready</code> while loading</td></tr>
 </tbody></table></div>

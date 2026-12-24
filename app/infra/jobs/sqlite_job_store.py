@@ -8,7 +8,7 @@ from typing import Any, Optional
 
 from app.domain.jobs import Job, JobStatus, JobStore
 
-_CURRENT_SCHEMA_VERSION = 1
+_CURRENT_SCHEMA_VERSION = 2
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     finished_at TEXT,
     result TEXT,
     error_type TEXT,
-    error_message TEXT
+    error_message TEXT,
+    tenant_id TEXT
 );
 CREATE TABLE IF NOT EXISTS schema_version (
     version INTEGER NOT NULL
@@ -63,26 +64,11 @@ class SQLiteJobStore(JobStore):
         row = conn.execute("SELECT version FROM schema_version").fetchone()
         stored = row["version"] if row else 0
         if stored < _CURRENT_SCHEMA_VERSION:
-            conn.executescript(
-                """
-                DROP TABLE IF EXISTS jobs;
-                CREATE TABLE jobs (
-                    id TEXT PRIMARY KEY,
-                    model_name TEXT NOT NULL,
-                    model_version TEXT NOT NULL,
-                    payload TEXT NOT NULL,
-                    status TEXT NOT NULL,
-                    device TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    started_at TEXT,
-                    finished_at TEXT,
-                    result TEXT,
-                    error_type TEXT,
-                    error_message TEXT
-                );
-                DELETE FROM schema_version;
-                """
-            )
+            # Additive only: existing job history is kept across upgrades.
+            columns = {r["name"] for r in conn.execute("PRAGMA table_info(jobs)")}
+            if "tenant_id" not in columns:
+                conn.execute("ALTER TABLE jobs ADD COLUMN tenant_id TEXT")
+            conn.execute("DELETE FROM schema_version")
             conn.execute(
                 "INSERT INTO schema_version (version) VALUES (?)",
                 (_CURRENT_SCHEMA_VERSION,),
@@ -96,7 +82,9 @@ class SQLiteJobStore(JobStore):
     def _sync_create(self, job: Job) -> None:
         with self._lock, self._connect() as conn:
             conn.execute(
-                "INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO jobs (id, model_name, model_version, payload, status, device, "
+                "created_at, started_at, finished_at, result, error_type, error_message, tenant_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     str(job.id), job.model_name, job.model_version,
                     json.dumps(job.payload), job.status.value, job.device,
@@ -106,6 +94,7 @@ class SQLiteJobStore(JobStore):
                     json.dumps(job.result) if job.result is not None else None,
                     job.error_types if job.error_types is not None else None,
                     job.error_message if job.error_message is not None else None,
+                    job.tenant_id,
                 ),
             )
             conn.commit()
@@ -133,6 +122,7 @@ class SQLiteJobStore(JobStore):
             result=json.loads(row["result"]) if row["result"] else None,
             error_types=row["error_type"],
             error_message=row["error_message"],
+            tenant_id=row["tenant_id"],
         )
 
     def _sync_update_status(

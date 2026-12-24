@@ -22,3 +22,4 @@ class Job:
     result: Optional[Any] = None 
     error_types: Optional[str] = None
     error_message: Optional[str] = None
+    tenant_id: Optional[str] = None  # owner; None for jobs created before tenancy was recorded

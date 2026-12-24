@@ -2,6 +2,7 @@ import time
 from typing import Any
 
 from app.domain.registry.registry import ModelRegistry, ModelNotFoundError
+from app.domain.validation import ValidationError
 from app.execution.executor import ExecutionTimeoutError, InferenceExecutor
 from app.services.routing_service import RoutingService
 from app.services.job_service import JobService
@@ -133,6 +134,17 @@ class PredictionService:
                 )
                 raise InferenceExecutionError(str(e)) from e
 
+            except ValidationError as e:
+                INFERENCE_ERRORS.labels(model_name, version, "invalid_input", tenant_id).inc()
+                await self._job_service.mark_failed(job_id, error_types=type(e).__name__, error_message=str(e))
+                span.record_exception(e)
+                logger.warning(
+                    event="PredictionFailed", component=_COMPONENT,
+                    request_id=request_id, job_id=str(job_id), model_id=model_name,
+                    version=version, tenant_id=tenant_id, error_type=type(e).__name__, status="failed",
+                )
+                raise PredictionError(f"Invalid input: {e}") from e
+
             except Exception as e:
                 INFERENCE_ERRORS.labels(model_name, version, "inference_error", tenant_id).inc()
                 await self._job_service.mark_failed(job_id, error_types=type(e).__name__, error_message=str(e))
@@ -145,6 +157,13 @@ class PredictionService:
                 raise InferenceExecutionError(
                     f"Inference failed for model '{model_name}:{version}'"
                 ) from e
+
+    def _route(self, model_name: str, version: str | None, identity_key: str | None) -> tuple[str, str]:
+        """Resolve the version to run. A missing or unroutable version is the caller's error (400)."""
+        try:
+            return self._router.resolve(model_name, version, identity_key=identity_key)
+        except ValueError as e:
+            raise PredictionError(str(e)) from e
 
     async def predict(
         self,
@@ -159,11 +178,9 @@ class PredictionService:
             event="PredictionReceived", component=_COMPONENT,
             request_id=request_id, model_id=model_name, version=version,
         )
-        model_name, version = self._router.resolve(
-            model_name, version, identity_key=request_id,
-        )
+        model_name, version = self._route(model_name, version, request_id)
         job_id = await self._job_service.create_job(
-            model_name=model_name, model_version=version, payload=payload,
+            model_name=model_name, model_version=version, payload=payload, tenant_id=tenant_id,
         )
         context.set_correlation_context(job_id=str(job_id))
         return await self._run_inference_with_existing_job(
@@ -233,6 +250,16 @@ class PredictionService:
             )
             raise InferenceExecutionError(str(e)) from e
 
+        except ValidationError as e:
+            INFERENCE_ERRORS.labels(model_name, version, "invalid_input", tenant_id).inc()
+            await self._job_service.mark_failed(job_id, error_types=type(e).__name__, error_message=str(e))
+            logger.warning(
+                event="PredictionFailed", component=_COMPONENT,
+                request_id=request_id, job_id=str(job_id), model_id=model_name,
+                version=version, tenant_id=tenant_id, error_type=type(e).__name__, status="failed",
+            )
+            raise PredictionError(f"Invalid input: {e}") from e
+
         except Exception as e:
             INFERENCE_ERRORS.labels(model_name, version, "inference_error", tenant_id).inc()
             await self._job_service.mark_failed(job_id, error_types=type(e).__name__, error_message=str(e))
@@ -258,11 +285,9 @@ class PredictionService:
             event="PredictionReceived", component=_COMPONENT,
             request_id=request_id, model_id=model_name, version=version,
         )
-        model_name, version = self._router.resolve(
-            model_name, version, identity_key=request_id,
-        )
+        model_name, version = self._route(model_name, version, request_id)
         job_id = await self._job_service.create_job(
-            model_name=model_name, model_version=version, payload=payloads,
+            model_name=model_name, model_version=version, payload=payloads, tenant_id=tenant_id,
         )
         context.set_correlation_context(job_id=str(job_id))
         return await self._run_batch_with_existing_job(

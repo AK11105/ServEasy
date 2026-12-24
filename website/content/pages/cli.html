@@ -26,7 +26,7 @@ desc: The serveasy command: deploy a model file, fix a generated definition, que
 <tr><td><code>--name</code></td><td>Derived from the file name (asks you)</td><td>Letters, digits, <code>.</code> <code>_</code> <code>-</code>; must start with a letter or digit</td></tr>
 <tr><td><code>--version</code></td><td>Next <code>vN</code> (asks you)</td><td>Same character rules</td></tr>
 <tr><td><code>--device</code></td><td>Asks you: <code>cpu</code> or <code>gpu</code></td><td>Not saved anywhere (see below)</td></tr>
-<tr><td><code>--routing</code></td><td>Asks you: <code>static</code>, <code>canary</code>, <code>ab</code></td><td>Writes a rule into <code>routing.py</code></td></tr>
+<tr><td><code>--routing</code></td><td>Asks you: <code>static</code>, <code>canary</code>, <code>ab</code></td><td>Writes a rule into <code>routes.json</code> beside the models</td></tr>
 <tr><td><code>--sample-input</code></td><td>Asks you</td><td>Inline JSON or text, <code>@file</code>, or <code>-</code> for stdin</td></tr>
 <tr data-claim="cli.frameworks"><td><code>--framework</code></td><td>Detected</td><td><code>sklearn pytorch transformers xgboost lightgbm catboost onnx sentence_transformers</code></td></tr>
 <tr data-claim="cli.dryrun"><td><code>--dry-run</code></td><td>off</td><td>Stops after the preview. Writes nothing, needs no LLM key</td></tr>
@@ -84,8 +84,8 @@ cat features.json | serveasy deploy ./m.pkl --sample-input -</code></pre>
 <h2 id="things-deploy-gets-wrong">Things <code>deploy</code> gets wrong today</h2>
 <ul>
 <li data-claim="cli.device.notsaved"><code>--device</code> is shown in the preview but never saved. Executors are chosen in <code>app/config/execution.py</code>; edit it yourself.</li>
-<li data-claim="cli.canary.entry"><code>--routing canary</code> writes the new version as <em>both</em> primary and canary at 10 percent, and <code>--routing ab</code> gives the new version all the weight. Re-running replaces any earlier rule for the model. Edit <code>routing.py</code> afterwards.</li>
-<li data-claim="cli.nextversion">Automatic versioning sorts as text. After <code>v10</code> exists it proposes <code>v10</code> again, which would overwrite it. Pass <code>--version</code> from <code>v10</code> on.</li>
+<li data-claim="cli.canary.entry"><code>--routing canary</code> makes the version routed so far the primary and the new one the canary at 10 percent; <code>--routing ab</code> splits 50/50. With no earlier version there is nothing to split, so it routes the new one statically and says so. Re-running replaces any earlier rule for the model. The rule is written to <code>routes.json</code> beside the models.</li>
+<li data-claim="cli.nextversion">Automatic versioning is numeric: with <code>v10</code> present, the next one is <code>v11</code>.</li>
 <li data-claim="cli.dryrun.helptext">The <code>--dry-run</code> help text says it runs validation. It does not.</li>
 </ul>
 

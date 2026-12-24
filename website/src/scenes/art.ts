@@ -107,7 +107,7 @@ export const strategies: SceneDef = {
       text: c('route.defaults', 'A static rule names one version. To promote a new one, change the line.'),
       acts: stream('s', 6, 's_req', () => 's1', () => 's_v1', 0.45) },
     { at: ['c_req', 'c_v1', 'c_v2'], title: 'canary: a small slice tests the new version',
-      text: c('route.canary.offbyone', 'Each request is a random draw, and the canary gets <strong>one point less</strong> than <code>canary_percent</code>: 10 gives about 9 percent.'),
+      text: c('route.canary.exact', 'Each request is a random draw, and the canary gets exactly <code>canary_percent</code>: 10 gives about 10 percent.'),
       acts: stream('c', 10, 'c_req', (i) => (i === 6 ? 'c2' : 'c1'), (i) => (i === 6 ? 'c_v2' : 'c_v1'), 0.42) },
     { at: ['a_req', 'a_v1', 'a_v2'], title: 'A/B: the same ID always lands on the same side',
       text: c('route.ab.sticky', 'The version comes from a SHA-256 hash of the request ID, so a stable <code>X-Request-ID</code> keeps a user on one version.') + ' ' + c('route.ab.shortfall', 'Weights that add up to less than 100 make some requests fail.'),
@@ -208,7 +208,7 @@ export const auth: SceneDef = {
     { id: 'rp', from: 'sc_p', to: 'r_p' }, { id: 'rr', from: 'sc_r', to: 'r_r' }, { id: 'ra', from: 'sc_a', to: 'r_a' },
   ],
   badges: [
-    { id: 'b401', node: 'tenant', text: '401' }, { id: 'b403', node: 'sc_a', text: '403' }, { id: 'b500', node: 'sc_r', text: '500, a known bug', kind: 'warn' },
+    { id: 'b401', node: 'tenant', text: '401' }, { id: 'b403', node: 'sc_a', text: '403' }, { id: 'b403r', node: 'sc_r', text: '403' },
   ],
   tokens: [
     { id: 'me', label: 'dev-key', at: 'key' }, { id: 'g1', label: 'unknown key', kind: 'bad', hidden: true },
@@ -228,8 +228,8 @@ export const auth: SceneDef = {
       text: c('api.scope.admin', 'Without <code>admin</code>, <code>/admin/*</code> and <code>/debug/*</code> answer <code>403</code>.'),
       acts: [{ do: 'spawn', tok: 'g2', node: 'tenant' }, { do: 'go', tok: 'g2', edge: 'sa', t: 0.4 }, { do: 'reject', tok: 'g2', t: 1.3 }, { do: 'badge', id: 'b403', fade: 1.6, t: 1.3 }] },
     { at: ['tenant', 'sc_r'], title: 'A missing predict or read_models scope',
-      text: c('api.scope.500', 'The server should answer <code>403</code> but answers <code>500</code>. This is a known bug.'),
-      acts: [{ do: 'spawn', tok: 'g3', node: 'tenant' }, { do: 'go', tok: 'g3', edge: 'sr', t: 0.4 }, { do: 'reject', tok: 'g3', t: 1.3 }, { do: 'badge', id: 'b500', fade: 2.0, t: 1.3 }] },
+      text: c('api.scope.403', 'The server answers <code>403</code> here too.'),
+      acts: [{ do: 'spawn', tok: 'g3', node: 'tenant' }, { do: 'go', tok: 'g3', edge: 'sr', t: 0.4 }, { do: 'reject', tok: 'g3', t: 1.3 }, { do: 'badge', id: 'b403r', fade: 2.0, t: 1.3 }] },
   ],
 };
 

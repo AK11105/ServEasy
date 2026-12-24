@@ -20,6 +20,7 @@ class JobService:
         model_version: str,
         payload,
         device: str = "cpu",
+        tenant_id: str | None = None,
     ) -> UUID:
         job = Job(
             id=uuid4(),
@@ -29,6 +30,7 @@ class JobService:
             status=JobStatus.CREATED,
             device=device,
             created_at=_now(),
+            tenant_id=tenant_id,
         )
         await self._store.create(job)
         await self._store.update_status(job.id, JobStatus.PENDING)

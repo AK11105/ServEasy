@@ -29,7 +29,7 @@ desc: Every environment variable, config file, API key scope, executor and stora
 </tbody></table></div>
 <p data-claim="env.app">That is the complete list: a scan of the code finds no other variable being read.</p>
 <div class="callout"><b>i</b><div><p data-claim="infra.pg.required infra.redis.required"><strong>Setting a URL is a commitment.</strong> If <code>DATABASE_URL</code> or <code>REDIS_URL</code> is set and the service is unreachable, the server refuses to start. It does not fall back to SQLite or in-process mode.</p></div></div>
-<p data-claim="env.modelsdir">Not on the list: <code>MODELS_DIR</code>. The Dockerfile sets it, and the code ignores it.</p>
+<p data-claim="env.modelsdir"><code>MODELS_DIR</code> (default <code>models</code>) is where the server and the CLI look for models. <code>ROUTING_FILE</code> overrides the routing rules file, which defaults to <code>routes.json</code> inside the models folder.</p>
 
 <h3 id="docker-compose-variables">Docker Compose variables</h3>
 <p data-claim="env.compose">Read by <code>docker-compose.yml</code>, not by the application.</p>
@@ -50,7 +50,7 @@ desc: Every environment variable, config file, API key scope, executor and stora
   <div class="field"><button type="button" class="tool" id="kb-add">+ Add a key</button></div>
   <div class="out" id="kb-out"></div>
 </div>
-<div class="tablewrap" data-claim="api.routes api.scope.500 api.scope.admin"><table>
+<div class="tablewrap" data-claim="api.routes api.scope.403 api.scope.admin"><table>
 <thead><tr><th>Scope</th><th>Allows</th><th>If missing</th></tr></thead>
 <tbody>
 <tr><td><code>predict</code></td><td><code>/predict</code>, <code>/predict/batch</code>, <code>/predict/async*</code></td><td><code>500</code></td></tr>
@@ -86,7 +86,7 @@ executor.device = "onnx"          # required
 <p data-claim="exec.triton.local"><code>TritonExecutor</code> keeps its URL but never uses it: it runs your function in a local thread pool and sends nothing to Triton. To use Triton, call its client from your model's <code>predict()</code>.</p>
 
 <h2 id="routing-rules">Routing rules</h2>
-<p>See <a href="traffic.html">Route traffic</a>. <span data-claim="route.defaults route.readonce">The rules are the <code>ROUTES</code> dictionary in <code>app/config/routing.py</code>, read at startup.</span></p>
+<p>See <a href="traffic.html">Route traffic</a>. <span data-claim="route.defaults route.live">Built-in rules are the <code>ROUTES</code> dictionary in <code>app/config/routing.py</code>. Rules written by <code>serveasy deploy</code> live in <code>routes.json</code> beside the models, override the built-ins, and take effect without a restart.</span></p>
 
 <h2 id="storage">Storage</h2>
 <div class="tablewrap" data-claim="job.store"><table>

@@ -82,7 +82,7 @@ export const deploy: SceneDef = {
     { at: 'confirm', title: 'You confirm', text: 'At a terminal you approve the files first. <code>--yes</code> skips the question.',
       acts: [{ do: 'go', tok: 'run', edge: 'g8' }, { do: 'pulse', node: 'confirm', t: 0.9 }] },
     { at: 'write', title: 'Files are written',
-      text: '<code>models/&lt;name&gt;/&lt;version&gt;/definition.py</code>, the artifact copied beside it, and <code>app/config/routing.py</code> patched. ' + c('cli.canary.entry', 'With <code>--routing canary</code> both primary and canary are the new version at 10 percent, so edit <code>routing.py</code> afterwards.') + ' ' + c('cli.device.notsaved', '<code>--device</code> is not saved anywhere.'),
+      text: '<code>models/&lt;name&gt;/&lt;version&gt;/definition.py</code>, the artifact copied beside it, and the routing rule saved in <code>routes.json</code>. ' + c('cli.canary.entry', 'With <code>--routing canary</code> the version routed so far stays primary and the new one gets 10 percent.') + ' ' + c('cli.device.notsaved', '<code>--device</code> is not saved anywhere.'),
       acts: [{ do: 'go', tok: 'run', edge: 'g9' }, { do: 'label', tok: 'run', text: 'written', kind: 'ok', t: 0.9 }, { do: 'pulse', node: 'write', t: 0.9 }] },
     { at: 'scaffold', title: 'The fallback',
       text: c('cli.scaffold', 'If validation fails 3 times, a scaffold with <code># TODO</code> markers is written instead, without asking for confirmation.') + ' It imports cleanly but raises until you fill it in.',

@@ -3,7 +3,8 @@ from uuid import UUID
 
 from app.adapters.http.schemas import PredictAsyncRequest, PredictAsyncResponse, PredictAsyncStatusResponse
 from app.adapters.http.deps import get_async_service
-from app.security.permissions import require_scope
+from app.security.permissions import require_scope, can_access_job
+from app.services import PredictionError
 from app.domain.jobs.job_state import JobStatus
 
 router = APIRouter()
@@ -16,12 +17,15 @@ async def submit_async(
     service=Depends(get_async_service),
 ):
     require_scope(http_request.state.identity, "predict")
-    job_id = await service.submit(
-        model=request.model,
-        version=request.version,
-        payload=request.data,
-        tenant_id=http_request.state.identity.tenant_id,
-    )
+    try:
+        job_id = await service.submit(
+            model=request.model,
+            version=request.version,
+            payload=request.data,
+            tenant_id=http_request.state.identity.tenant_id,
+        )
+    except PredictionError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     return PredictAsyncResponse(job_id=str(job_id))
 
 
@@ -35,6 +39,8 @@ async def get_status(
     try:
         job = await service.get(job_id)
     except KeyError:
+        raise HTTPException(status_code=404, detail="Job Not Found")
+    if not can_access_job(http_request.state.identity, job):
         raise HTTPException(status_code=404, detail="Job Not Found")
     return PredictAsyncStatusResponse(
         job_id=str(job.id),

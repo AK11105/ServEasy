@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from app.adapters.http.routes import router as api_router
 from app.core.logging import setup_logging, get_logger
@@ -110,6 +111,11 @@ def create_app() -> FastAPI:
     )
 
     setup_tracing(app)
+
+    @app.exception_handler(PermissionError)
+    async def permission_denied(request: Request, exc: PermissionError):
+        # A missing scope is the caller's problem (403), not a server error.
+        return JSONResponse({"detail": str(exc)}, status_code=403)
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next):

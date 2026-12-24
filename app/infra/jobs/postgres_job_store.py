@@ -38,7 +38,9 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 );
 """
 
-_MIGRATIONS: list[tuple[int, str]] = []
+_MIGRATIONS: list[tuple[int, str]] = [
+    (1, "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS tenant_id TEXT;"),
+]
 
 
 class PostgresJobStore(JobStore):
@@ -84,8 +86,8 @@ class PostgresJobStore(JobStore):
                 """
                 INSERT INTO jobs
                     (id, model_name, model_version, payload, status, device,
-                     created_at, started_at, finished_at, result, error_type, error_message)
-                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+                     created_at, started_at, finished_at, result, error_type, error_message, tenant_id)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
                 """,
                 str(job.id),
                 job.model_name,
@@ -99,6 +101,7 @@ class PostgresJobStore(JobStore):
                 json.dumps(job.result) if job.result is not None else None,
                 job.error_types,
                 job.error_message,
+                job.tenant_id,
             )
 
     async def get(self, job_id: UUID) -> Job:
@@ -121,6 +124,7 @@ class PostgresJobStore(JobStore):
             result=json.loads(row["result"]) if row["result"] else None,
             error_types=row["error_type"],
             error_message=row["error_message"],
+            tenant_id=row["tenant_id"],
         )
 
     async def update_status(

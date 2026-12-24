@@ -22,7 +22,7 @@ export GROQ_API_KEY=&lt;your key&gt;</code></pre>
   --name sentiment --version v1 --device cpu --routing static \
   --sample-input "this movie was great" --yes</code></pre></li>
 <li><h3>Load it into the server</h3>
-<p data-claim="reload.discover">Restart the server, or, if it is running, ask it to rescan: <code>POST /admin/models/sentiment/v1/reload</code> with the <code>admin-key</code>. A model added after startup is found this way.</p>
+<p data-claim="reload.discover">Nothing to restart. A running server finds a model deployed after it started on the first request. You can also ask it to rescan: <code>POST /admin/models/sentiment/v1/reload</code> with the <code>admin-key</code>.</p>
 <pre><code>curl -X POST http://localhost:8000/admin/models/sentiment/v1/reload -H "X-API-Key: admin-key"</code></pre></li>
 </ol>
 <div class="callout bad"><b>!</b><div>
@@ -30,7 +30,7 @@ export GROQ_API_KEY=&lt;your key&gt;</code></pre>
 <p data-claim="cli.validate.inproc cli.gate.bypass">Validation imports the generated code and calls <code>build_pipeline()</code> in the CLI process, and the pickle safety gate has a known hole. Only deploy files you trust. <a href="cli.html#will-my-file-be-loaded">See exactly what gets loaded and when.</a></p>
 <p data-claim="cli.llm">The artifact's metadata and your sample input are sent to Groq.</p>
 </div></div>
-<p>Things the CLI does not do for you, all documented under <a href="help.html#known-issues">known issues</a>: <span data-claim="cli.device.notsaved">it does not save <code>--device</code></span>, <span data-claim="cli.canary.entry">it writes a canary rule whose primary and canary are the same version</span>, and <span data-claim="cli.nextversion">its automatic version number repeats <code>v10</code> once <code>v10</code> exists</span>.</p>
+<p>Things the CLI does not do for you, documented under <a href="help.html#known-issues">known issues</a>: <span data-claim="cli.device.notsaved">it does not save <code>--device</code></span>. <span data-claim="cli.canary.entry cli.nextversion">Routing and version numbers are handled: a canary splits against the version routed so far, and numbering is numeric.</span></p>
 <p>Full flow and every flag: <a href="cli.html">CLI reference</a>.</p>
 
 <h2 id="option-b-write-the-definition-yourself">Option B: write the definition yourself</h2>
@@ -83,14 +83,14 @@ class TenFeatures(BaseValidator):
             raise ValidationError("expected 10 features")
 
 # ...then: InferencePipeline(ToFloats(), model, IdentityPostprocessor(), validator=TenFeatures())</code></pre>
-<div class="callout warn"><b>!</b><div><p data-claim="api.validator.500">A <code>ValidationError</code> currently reaches the client as <code>500</code>, not <code>400</code>.</p></div></div>
+<div class="callout warn"><b>!</b><div><p data-claim="api.validator.400">A <code>ValidationError</code> reaches the client as <code>400</code> with an "Invalid input" message.</p></div></div>
 
 <h2 id="what-the-server-does-with-the-folder">What the server does with the folder</h2>
 {{scene:tree}}
 <ul>
 <li data-claim="infra.registry.models">It scans <code>./models</code>, relative to the directory you start the server from, once at startup. A definition that fails to import is skipped with a warning in the log; the other models still load.</li>
 <li data-claim="api.models"><code>GET /models</code> lists what was found.</li>
-<li data-claim="reload.noedit">If you edit a definition that is already loaded, <code>reload</code> will <strong>not</strong> pick up the edit; restart the server. Reload is for models added after startup.</li>
-<li data-claim="worker.noreload">The async worker has no reload at all. Restart it too.</li>
-<li data-claim="env.modelsdir">The Docker image sets <code>MODELS_DIR</code>, but the code never reads it. Models are found because the working directory is <code>/app</code>.</li>
+<li data-claim="reload.edit">Editing a loaded definition and calling <code>reload</code> rebuilds it from the file on disk.</li>
+<li data-claim="worker.refresh">The async worker reloads a changed definition before its next job.</li>
+<li data-claim="env.modelsdir">Set <code>MODELS_DIR</code> to keep models somewhere other than <code>./models</code>; the server and the CLI both read it.</li>
 </ul>

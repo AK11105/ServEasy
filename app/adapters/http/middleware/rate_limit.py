@@ -48,6 +48,9 @@ def _build_limits():
         _rate_limit_mode = "distributed"
     return {
         "/predict": make_rate_limiter(rate=10, per_seconds=1, name="predict", redis_client=rc),
+        "/predict/batch": make_rate_limiter(rate=5, per_seconds=1, name="predict_batch", redis_client=rc),
+        "/predict/async": make_rate_limiter(rate=10, per_seconds=1, name="predict_async", redis_client=rc),
+        "/predict/async/batch": make_rate_limiter(rate=5, per_seconds=1, name="predict_async_batch", redis_client=rc),
         "/models": make_rate_limiter(rate=2, per_seconds=1, name="models", redis_client=rc),
         "/metrics": make_rate_limiter(rate=10, per_seconds=10, name="metrics", redis_client=rc),
     }

@@ -10,9 +10,9 @@ desc: Send requests to different model versions with static, canary and A/B rout
 <h2 id="the-rules-in-one-minute">The rules in one minute</h2>
 <ul>
 <li data-claim="route.explicit">A request that names a <code>version</code> always gets that version. Routing is skipped.</li>
-<li data-claim="api.async.noversion.500">Routing only applies to <code>/predict</code> and <code>/predict/batch</code>. The async endpoints require a version; leaving it out returns <code>500</code>.</li>
-<li data-claim="api.noroute.500">A model with no rule and no version in the request returns <code>500</code>.</li>
-<li data-claim="route.readonce">Rules live in <code>app/config/routing.py</code> and are read once at startup. Restart after editing.</li>
+<li data-claim="api.async.routing">Routing applies to <code>/predict</code>, <code>/predict/batch</code> and both async endpoints.</li>
+<li data-claim="api.noroute.400">A model with no rule and no version in the request returns <code>400</code>.</li>
+<li data-claim="route.live">Rules written by <code>serveasy deploy</code> live in <code>routes.json</code> beside the models and apply without a restart. They override the built-in <code>ROUTES</code> in <code>app/config/routing.py</code>.</li>
 </ul>
 
 <h2 id="try-it">Try it</h2>
@@ -37,7 +37,7 @@ desc: Send requests to different model versions with static, canary and A/B rout
 
 <h3 id="canary">canary</h3>
 <pre><code>"echo": {"strategy": "canary", "primary": "v1", "canary": "v2", "canary_percent": 10}</code></pre>
-<p>Each request is decided at random. <span data-claim="route.canary.offbyone">Because the comparison is <code>randint(1, 100) &lt; canary_percent</code>, the canary receives <strong>one point less than you set</strong>: 10 gives about 9 percent, and even 100 still sends the occasional request to the primary.</span> Set the number one higher if you need the exact share.</p>
+<p>Each request is decided at random. <span data-claim="route.canary.exact">The canary receives exactly the share you set: 10 gives about 10 percent, and 100 sends everything to the canary.</span></p>
 
 <h3 id="a-b">A/B</h3>
 <pre><code>"classifier": {"strategy": "ab", "variants": {"v1": 50, "v2": 50}}</code></pre>

@@ -24,8 +24,9 @@ class AsyncInferenceService:
         self, model: str, version: str, payload: Any,
         tenant_id: str = _UNKNOWN_TENANT,
     ) -> UUID:
+        model, version = self._service._route(model, version, tenant_id)
         job_id = await self._job_service.create_job(
-            model_name=model, model_version=version, payload=payload,
+            model_name=model, model_version=version, payload=payload, tenant_id=tenant_id,
         )
         logger.info(
             event="AsyncJobQueued", component=_COMPONENT,
@@ -43,8 +44,9 @@ class AsyncInferenceService:
         self, model: str, version: str, payloads: list,
         tenant_id: str = _UNKNOWN_TENANT,
     ) -> UUID:
+        model, version = self._service._route(model, version, tenant_id)
         job_id = await self._job_service.create_job(
-            model_name=model, model_version=version, payload=payloads,
+            model_name=model, model_version=version, payload=payloads, tenant_id=tenant_id,
         )
         logger.info(
             event="AsyncJobQueued", component=_COMPONENT,

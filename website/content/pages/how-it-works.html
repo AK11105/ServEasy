@@ -22,7 +22,7 @@ desc: The architecture of ServEasy explained with interactive diagrams: layers, 
 {{scene:pipeline}}
 <ul>
 <li>The pipeline is built once by your <code>build_pipeline()</code> and then reused for every request.</li>
-<li data-claim="api.validator.500">The validator sees the <em>preprocessed</em> input, so it can check shapes in the model's own format. Its rejection currently becomes a <code>500</code>.</li>
+<li data-claim="api.validator.400">The validator sees the <em>preprocessed</em> input, so it can check shapes in the model's own format. Its rejection becomes a <code>400</code>.</li>
 <li>Batches run the single-item path once per item, in order.</li>
 </ul>
 
@@ -32,7 +32,7 @@ desc: The architecture of ServEasy explained with interactive diagrams: layers, 
 <li data-claim="infra.registry.models">It starts with the built-in <code>echo</code> models, then scans <code>./models/&lt;name&gt;/&lt;version&gt;/definition.py</code>. A definition that fails to import is skipped with a warning, and the rest still load.</li>
 <li data-claim="api.ready.503">At startup every pipeline is built ("warmed up") before the server accepts traffic. A model that fails is skipped by the readiness check.</li>
 <li data-claim="api.memory">The registry keeps pipelines in an LRU cache. It supports a cap, but the server never sets one, so nothing is evicted and <code>max_loaded</code> reads <code>null</code>.</li>
-<li data-claim="reload.discover reload.noedit">Reload rebuilds one pipeline and rescans for new models. It does not re-import code that is already loaded, so edits need a restart.</li>
+<li data-claim="reload.discover reload.edit">A model added after startup is found on its first request. Reload rebuilds one pipeline from its <code>definition.py</code> as it is on disk, so edits are picked up too.</li>
 </ul>
 
 <h2 id="executors">Executors</h2>
@@ -54,7 +54,7 @@ desc: The architecture of ServEasy explained with interactive diagrams: layers, 
 <thead><tr><th>Layer</th><th>What it does</th></tr></thead>
 <tbody>
 <tr data-claim="auth.format api.auth.401"><td>API keys</td><td>Each key maps to a tenant and scopes. Unknown keys get <code>401</code>.</td></tr>
-<tr data-claim="api.scope.admin api.scope.500"><td>Scopes</td><td><code>predict</code>, <code>read_models</code>, <code>admin</code>. Missing <code>admin</code> is <code>403</code>; the others are currently <code>500</code>.</td></tr>
+<tr data-claim="api.scope.admin api.scope.403"><td>Scopes</td><td><code>predict</code>, <code>read_models</code>, <code>admin</code>. Missing a scope is <code>403</code>.</td></tr>
 <tr data-claim="rate.predict rate.models"><td>Rate limits</td><td>Per tenant, on <code>/predict</code> (10/s) and <code>/models</code> (2/s) only.</td></tr>
 <tr data-claim="api.payload.413"><td>Payload guard</td><td>Rejects POST bodies over 1,000,000 bytes.</td></tr>
 <tr data-claim="auth.prodguard"><td>Production guard</td><td>Refuses to start in production without real keys.</td></tr>
