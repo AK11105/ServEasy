@@ -188,26 +188,29 @@
   /* ---------- pickle gate explainer ---------- */
   var gate = $("#gate");
   if (gate) {
-    var gf = $("#gate-file", gate), gm = $("#gate-mode", gate), ga = $("#gate-allow", gate), gy = $("#gate-yes", gate), gs = $("#gate-size", gate), go_ = $("#gate-out", gate);
+    var gf = $("#gate-file", gate), gm = $("#gate-mode", gate), ga = $("#gate-allow", gate), gy = $("#gate-yes", gate), gd = $("#gate-danger", gate), gs = $("#gate-size", gate), go_ = $("#gate-out", gate);
     function gateRun() {
       var f = gf.value, allow = ga.checked || gy.checked, tty = gm.value === "tty", big = gs.checked, cls = "ok", t;
-      if (f === "pkl") {
-        if (big) { cls = "ok"; t = "<b>Not deserialized.</b> Pickle files over 100 MB are never loaded during inspection, with or without the flags. Metadata comes from the file system only."; }
-        else if (allow) { cls = "warn"; t = "<b>Deserialized</b> during inspection, because " + (gy.checked ? "<code>--yes</code> implies <code>--allow-load</code>" : "you passed <code>--allow-load</code>") + ". Loading a pickle can run any code in it."; }
-        else if (tty) { cls = "warn"; t = "<b>You are asked:</b> <code>Continue with deserialization? (Y/n)</code>. Pressing Enter means yes. Answering no keeps the run going with metadata only."; }
-        else { cls = "ok"; t = "<b>Not deserialized.</b> Without a terminal and without <code>--allow-load</code>, inspection is metadata only, and <code>deploy</code> then writes a scaffold instead of generating code."; }
-      } else if (f === "bin45") {
-        t = "<b>Treated like a pickle</b>: the magic bytes identify protocol 4 or 5, so the same rules as a <code>.pkl</code> apply. Pick <code>.pkl</code> above to see them.";
-        cls = "ok";
-      } else if (f === "bin") {
-        cls = allow ? "warn" : "ok";
-        t = allow ? "<b>Deserialized</b>, because " + (gy.checked ? "<code>--yes</code> implies <code>--allow-load</code>" : "you passed <code>--allow-load</code>") + ". An unrecognised extension is tried as a pickle." : "<b>Not deserialized.</b> A file with an unrecognised extension is treated like a pickle, so it needs <code>--allow-load</code> (or <code>--yes</code>) before it is loaded.";
-      } else if (f === "pt") { cls = "ok"; t = "<b>Loaded with <code>weights_only=True</code></b>, which refuses arbitrary pickled objects. Fully pickled models are generally rejected."; }
+      var why = gy.checked ? "<code>--yes</code> implies <code>--allow-load</code>" : "you passed <code>--allow-load</code>";
+      if (f === "bin45") f = "mine";
+      if (f === "bin") f = "mine";
+      if (f === "known") {
+        if (big) { cls = "ok"; t = "<b>Not deserialized.</b> Pickle files over 100 MB are never loaded during inspection. The static scan still reads the file and the facts come from it."; }
+        else { cls = "ok"; t = "<b>Loaded without asking.</b> A static scan found that the file imports only well-known ML library classes, so <code>deploy</code> loads it to read the details, in a separate process. No flag needed."; }
+      } else if (f === "mine") {
+        if (big) { cls = "ok"; t = "<b>Not deserialized.</b> Over 100 MB is never loaded for inspection. The scan result is used instead and the deployment is marked not validated."; }
+        else if (allow) { cls = "warn"; t = "<b>Deserialized</b>, because " + why + ". The file imports code that is not a known ML library, so loading it runs that code. Only do this for files you trust."; }
+        else if (tty) { cls = "warn"; t = "<b>You are asked first</b> (default: no). The file imports code that is not a known ML library. If you say no, <code>deploy</code> uses the static scan and the template, and marks the deployment <em>not validated</em>."; }
+        else { cls = "ok"; t = "<b>Not deserialized.</b> Without a terminal and without <code>--allow-load</code> the file is not loaded. <code>deploy</code> uses the static scan and marks the deployment not validated. This also applies to a file with an unrecognised extension, which is scanned like any pickle."; }
+      } else if (f === "evil") {
+        if (allow && gd.checked) { cls = "bad"; t = "<b>Deserialized</b>, because you passed <code>--allow-dangerous</code> with " + why + ". The file imports system calls. It will run them."; }
+        else { cls = "ok"; t = "<b>Refused.</b> The file imports system calls (<code>os</code>, <code>subprocess</code>, <code>eval</code>, file writes). <code>--allow-load</code> and <code>--yes</code> do not override this; only <code>--allow-dangerous</code> together with <code>--allow-load</code> does. <code>deploy</code> exits with an error."; }
+      } else if (f === "pt") { cls = "ok"; t = "<b>Scanned first.</b> A state dict is read with <code>weights_only=True</code>. A TorchScript archive is recognised without being run. A full pickled model is reported, not loaded."; }
       else if (f === "onnx") { cls = "ok"; t = "<b>Parsed, not unpickled.</b> The ONNX file is read as a protobuf graph."; }
       else if (f === "st") { cls = "ok"; t = "<b>Header only.</b> Tensor names, shapes and metadata are read; no tensors are loaded."; }
-      else { cls = "ok"; t = "<b>JSON reads only.</b> <code>config.json</code> and similar files are read; no weights are loaded."; }
+      else { cls = "ok"; t = "<b>JSON reads only.</b> <code>config.json</code>, <code>modules.json</code> and similar files are read; no weights are loaded."; }
       go_.className = "gate-out " + cls;
-      go_.innerHTML = t + "<br><small>Validation runs in a separate process, and only if the file was allowed to load. Otherwise <code>deploy</code> writes a scaffold.</small>";
+      go_.innerHTML = t + "<br><small>Validation runs in a separate process, and only if the file was allowed to load.</small>";
     }
     $$("select,input", gate).forEach(function (x) { x.addEventListener("input", gateRun); x.addEventListener("change", gateRun); });
     gateRun();

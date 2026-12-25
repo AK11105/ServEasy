@@ -5,7 +5,7 @@ desc: The serveasy command: deploy a model file, fix a generated definition, que
 ---
 <div class="eyebrow">Reference</div>
 <h1>CLI reference</h1>
-<p class="lede">The command is called <code data-claim="cli.entrypoint">serveasy</code>, and <code>se</code> works as a short alias. It has four subcommands.</p>
+<p class="lede">The command is called <code data-claim="cli.entrypoint">serveasy</code>, and <code>se</code> works as a short alias. Most subcommands need no LLM and no network.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Command</th><th>Use it to</th><th>Needs the LLM?</th></tr></thead>
 <tbody>
@@ -13,6 +13,10 @@ desc: The serveasy command: deploy a model file, fix a generated definition, que
 <tr data-claim="cli.serve"><td><code>serveasy serve</code></td><td>Start the API server</td><td>No</td></tr>
 <tr><td><code>serveasy fix &lt;model-dir&gt;</code></td><td>Repair a definition that <code>deploy</code> generated</td><td>Yes (<code>GROQ_API_KEY</code>)</td></tr>
 <tr><td><code>serveasy logs</code></td><td>Query the structured event log</td><td>No</td></tr>
+<tr><td><code>serveasy init</code></td><td>Write a <code>deploy.yaml</code> for an artifact</td><td>No</td></tr>
+<tr><td><code>serveasy package</code> / <code>export</code></td><td>Make a portable package; write docker, modal, bentoml, ray, replicate or sagemaker files</td><td>No</td></tr>
+<tr><td><code>serveasy snippets</code> / <code>benchmark</code></td><td>Print client code for a model; measure its latency</td><td>No</td></tr>
+<tr><td><code>serveasy recommend</code> / <code>expose</code></td><td>Rank deployment targets and score readiness; open a public tunnel</td><td>No</td></tr>
 </tbody></table></div>
 <p data-claim="cli.llm">When the LLM is used (<code>deploy --ai</code> and <code>fix</code>) the CLI talks to <a href="https://groq.com">Groq</a> only. The default model is <code>llama-3.3-70b-versatile</code>; change it with <code>SERVEASY_LLM_MODEL</code>. Artifact metadata and your sample input are sent there. Nothing is sent without <code>--ai</code>.</p>
 
@@ -26,14 +30,19 @@ desc: The serveasy command: deploy a model file, fix a generated definition, que
 <tbody>
 <tr><td><code>--name</code></td><td>Derived from the file name (asks you)</td><td>Letters, digits, <code>.</code> <code>_</code> <code>-</code>; must start with a letter or digit</td></tr>
 <tr><td><code>--version</code></td><td>Next <code>vN</code> (asks you)</td><td>Same character rules</td></tr>
-<tr><td><code>--device</code></td><td>Asks you: <code>cpu</code> or <code>gpu</code></td><td>Not saved anywhere (see below)</td></tr>
+<tr data-claim="cli.device.saved"><td><code>--device</code></td><td>Asks you: <code>cpu</code> or <code>gpu</code></td><td>Saved in the model's <code>metadata.json</code>; the server runs the model on the matching executor</td></tr>
 <tr><td><code>--routing</code></td><td>Asks you: <code>static</code>, <code>canary</code>, <code>ab</code></td><td>Writes a rule into <code>routes.json</code> beside the models</td></tr>
 <tr><td><code>--sample-input</code></td><td>Asks you; with <code>--yes</code> it is inferred when possible</td><td>Inline JSON or text, <code>@file</code>, or <code>-</code> for stdin</td></tr>
 <tr data-claim="cli.frameworks"><td><code>--framework</code></td><td>Detected</td><td><code>sklearn pytorch transformers xgboost lightgbm catboost onnx sentence_transformers</code></td></tr>
 <tr data-claim="cli.dryrun"><td><code>--dry-run</code></td><td>off</td><td>Stops after the preview. Writes nothing, needs no LLM key</td></tr>
 <tr data-claim="cli.gate.pkl"><td><code>--allow-load</code></td><td>off</td><td>Permit pickle/joblib deserialization while inspecting</td></tr>
 <tr data-claim="cli.yes.sample"><td><code>--yes</code>, <code>-y</code></td><td>off</td><td>Skip every confirmation; implies <code>--allow-load</code>. Without <code>--sample-input</code> it infers one for text pipelines and models with a known feature count, and stops with an error when it cannot</td></tr>
-<tr data-claim="cli.templates"><td><code>--ai</code></td><td>off</td><td>Have an LLM write <code>load()</code> and <code>predict()</code> instead of the built-in templates. Needed for frameworks without a template; otherwise <code>deploy</code> writes a scaffold</td></tr>
+<tr data-claim="cli.explain"><td><code>--explain</code></td><td>off</td><td>Say what the file is, whether it will be loaded and why, how the code will be written, the preprocessing found, and what routing will do. Combine with <code>--dry-run</code> to only explain</td></tr>
+<tr data-claim="cli.init"><td><code>--config</code>, <code>-c</code></td><td><code>./deploy.yaml</code> when no artifact is given</td><td>Read the answers from a YAML file written by <code>serveasy init</code>. Command-line flags win over the file</td></tr>
+<tr data-claim="cli.scan.danger"><td><code>--allow-dangerous</code></td><td>off</td><td>A pickle that imports system calls (<code>os</code>, <code>subprocess</code>, <code>eval</code>, file writes) is refused even with <code>--allow-load</code> or <code>--yes</code>. Only this flag, together with <code>--allow-load</code>, loads it</td></tr>
+<tr data-claim="cli.target"><td><code>--target</code></td><td>none</td><td>After deploying, prepare the model for another platform (see below). An automated target runs its commands only after you confirm; a dry run never runs them</td></tr>
+<tr data-claim="cli.mode"><td><code>--mode</code></td><td><code>local</code></td><td><code>lan</code> prints the LAN address and the <code>serve --host 0.0.0.0</code> command; <code>public</code> prints the <code>expose</code> command. Nothing is exposed automatically</td></tr>
+<tr data-claim="cli.templates"><td><code>--ai</code></td><td>off</td><td>Have an LLM write <code>load()</code> and <code>predict()</code> instead of the built-in templates. Templates cover scikit-learn, XGBoost, LightGBM, CatBoost, ONNX, sentence-transformers, TorchScript and Hugging Face folders; for anything else <code>deploy</code> writes a scaffold</td></tr>
 </tbody></table></div>
 <p data-claim="cli.names">Names and versions are checked against the character rules, which also blocks path tricks like <code>../x</code>.</p>
 <div class="callout"><b>i</b><div><p data-claim="cli.nontty.requires"><strong>Running unattended (CI):</strong> pass <code>--name --version --device --routing --sample-input</code> and <code>--yes</code>. Without a terminal and without those flags, <code>deploy</code> cannot ask, so it stops and tells you which are missing. <code>--yes</code> does not invent defaults.</p></div></div>
@@ -45,12 +54,14 @@ serveasy deploy ./vision.onnx --sample-input @samples/cat.png
 cat features.json | serveasy deploy ./m.pkl --sample-input -</code></pre>
 
 <h2 id="will-my-file-be-loaded">Will my file be loaded?</h2>
-<p>Pickle files can run code when they are loaded. The CLI has a gate for that. Use this explainer to see what it does for your case, including where it does not protect you.</p>
-<div class="widget" id="gate" data-claim="cli.nontty.gate cli.gate.pkl cli.gate.magic45 cli.gate.unknown cli.torch.weightsonly cli.size.limit cli.validate.subprocess">
+<p>Pickle files can run code when they are loaded. Before loading anything, the CLI reads the file's imports without running them, then decides. Use this explainer to see what happens for your case.</p>
+<div class="widget" id="gate" data-claim="cli.nontty.gate cli.scan cli.scan.danger cli.gate.pkl cli.gate.magic45 cli.gate.unknown cli.torch.weightsonly cli.size.limit cli.validate.subprocess">
   <h4>File safety explainer</h4>
   <div class="field"><label for="gate-file">The file is…</label>
     <select id="gate-file">
-      <option value="pkl">a .pkl, .pickle or .joblib file</option>
+      <option value="known">a pickle or joblib that imports only known ML libraries</option>
+      <option value="mine">a pickle that imports your own classes or functions</option>
+      <option value="evil">a pickle that imports system calls (os, subprocess, eval…)</option>
       <option value="bin45">another extension, pickle protocol 4 or 5</option>
       <option value="bin">another extension, pickle protocol 0 to 3</option>
       <option value="pt">a .pt or .pth file</option>
@@ -60,14 +71,16 @@ cat features.json | serveasy deploy ./m.pkl --sample-input -</code></pre>
     </select></div>
   <div class="field"><label for="gate-mode">You run it…</label>
     <select id="gate-mode"><option value="tty">in a terminal</option><option value="ci">without a terminal (CI)</option></select></div>
-  <div class="field"><label>Flags</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="gate-allow"> --allow-load</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="gate-yes"> --yes</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="gate-size"> file over 100 MB</label></div>
+  <div class="field"><label>Flags</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="gate-allow"> --allow-load</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="gate-yes"> --yes</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="gate-danger"> --allow-dangerous</label><label style="min-width:0;font-weight:500"><input type="checkbox" id="gate-size"> file over 100 MB</label></div>
   <div id="gate-out" class="gate-out"></div>
-  <p class="figcaption" data-claim="cli.safety.risk">The inspector labels pickle and joblib files as high deserialization risk, and files of an unknown format as medium. The risk label itself changes nothing: only the flags and the file type decide.</p>
+  <p class="figcaption" data-claim="cli.safety.risk">The inspector labels pickle and joblib files as high deserialization risk, and files of an unknown format as medium. The label itself changes nothing: the file's imports and your flags decide.</p>
 </div>
+<p data-claim="cli.scan">The scan replays the pickle with every import replaced by an inert stand-in, so nothing in the file runs and scikit-learn does not even need to be installed. It sorts the file as <strong>known</strong> (only well-known ML library classes), <strong>unknown</strong> (your own code) or <strong>dangerous</strong> (system calls), and reads the class, pipeline steps, feature count and labels from the stored state.</p>
 <div class="callout bad"><b>!</b><div>
-<h4>The gate is not a sandbox.</h4>
-<p data-claim="cli.gate.unknown">A pickle with an unrecognised extension is treated like any other pickle: it is not deserialized unless you pass <code>--allow-load</code> or <code>--yes</code>.</p>
-<p data-claim="cli.validate.subprocess cli.decline.scaffold">Validation runs your artifact and the generated code in a separate Python process, not in the CLI itself. If you decline deserialization, the artifact is never loaded: <code>deploy</code> writes a scaffold and asks you to re-run with <code>--allow-load</code>.</p>
+<h4>"Known" is not a sandbox.</h4>
+<p>Loading a known pickle still runs those libraries' own constructors. It means the file asks for nothing beyond what they do themselves. A <code>.pt</code> full-model pickle is never loaded for inspection, and a TorchScript archive is recognised without being run.</p>
+<p data-claim="cli.gate.unknown">A pickle with an unrecognised extension goes through the same scan as any other pickle.</p>
+<p data-claim="cli.validate.subprocess cli.decline.scaffold">Validation runs your artifact and the generated code in a separate Python process, not in the CLI itself. If you decline to load a file, it is never loaded: <code>deploy</code> writes the code from the template and the static scan, marks the deployment <em>not validated</em> in <code>metadata.json</code>, or writes a scaffold when it cannot.</p>
 <p><strong>Only run the CLI on files you trust.</strong></p>
 </div></div>
 
@@ -76,16 +89,17 @@ cat features.json | serveasy deploy ./m.pkl --sample-input -</code></pre>
 <div class="tablewrap"><table>
 <thead><tr><th>You have</th><th>The inspector reads</th><th>Install</th></tr></thead>
 <tbody>
-<tr><td><code>.pkl</code> <code>.pickle</code> <code>.joblib</code></td><td>Class name, pipeline steps, feature count, labels (needs the gate above)</td><td><code>--extra frameworks</code></td></tr>
-<tr><td><code>.pt</code> <code>.pth</code></td><td>State-dict keys and parameter count, with <code data-claim="cli.torch.weightsonly">weights_only=True</code></td><td><code>--extra torch</code></td></tr>
+<tr><td><code>.pkl</code> <code>.pickle</code> <code>.joblib</code></td><td>Class name, pipeline steps, feature count, labels, from a static scan first; the file is loaded only as described above</td><td><code>--extra frameworks</code></td></tr>
+<tr><td><code>.pt</code> <code>.pth</code></td><td>Whether it is a state dict (read with <code data-claim="cli.torch.weightsonly">weights_only=True</code>), a TorchScript archive (served by a template) or a full pickled model (reported, not loaded)</td><td><code>--extra torch</code></td></tr>
 <tr><td><code>.onnx</code></td><td>Inputs, outputs, opset, operator types</td><td><code>--extra onnx</code></td></tr>
 <tr><td><code>.safetensors</code></td><td>Tensor names and shapes from the header</td><td><code>--extra safetensors</code></td></tr>
-<tr><td>a directory</td><td><code>config.json</code> and similar files only</td><td>none</td></tr>
+<tr><td>a directory</td><td><code>config.json</code> and similar files only. A Hugging Face folder gets a <code>pipeline()</code> template; a sentence-transformers folder gets a <code>SentenceTransformer</code> template</td><td>none</td></tr>
 </tbody></table></div>
+<p data-claim="cli.components">The inspector also reports whether preprocessing is inside the artifact: <strong>embedded</strong> (a scikit-learn Pipeline with a vectoriser or scaler, a tokenizer next to the weights), <strong>none</strong> (a bare model; it warns that clients must send model-ready features) or <strong>unknown</strong> (formats that cannot say, like ONNX).</p>
+<p data-claim="deploy.record">Every deploy writes <code>metadata.json</code> beside <code>definition.py</code>: framework, input and output hints, device, routing, sample input, artifact size and SHA-256, whether a template, an LLM or a scaffold wrote the code, and whether it was validated. <code>GET /models/{name}/{version}/metadata</code> serves it.</p>
 
 <h2 id="things-deploy-gets-wrong">Things <code>deploy</code> gets wrong today</h2>
 <ul>
-<li data-claim="cli.device.notsaved"><code>--device</code> is shown in the preview but never saved. Executors are chosen in <code>serveasy/config/execution.py</code>; edit it yourself.</li>
 <li data-claim="cli.canary.entry"><code>--routing canary</code> makes the version routed so far the primary and the new one the canary at 10 percent; <code>--routing ab</code> splits 50/50. With no earlier version there is nothing to split, so it routes the new one statically and says so. Re-running replaces any earlier rule for the model. The rule is written to <code>routes.json</code> beside the models.</li>
 <li data-claim="cli.nextversion">Automatic versioning is numeric: with <code>v10</code> present, the next one is <code>v11</code>.</li>
 <li data-claim="cli.dryrun.helptext">The <code>--dry-run</code> help text says it runs validation. It does not.</li>
@@ -98,12 +112,43 @@ cat features.json | serveasy deploy ./m.pkl --sample-input -</code></pre>
 <tbody>
 <tr data-claim="cli.fix.nontty"><td><code>--sample-input</code></td><td>Required when there is no terminal or you pass <code>--yes</code></td></tr>
 <tr><td><code>--yes</code>, <code>-y</code></td><td>Write the fix without asking</td></tr>
+<tr><td><code>--dry-run</code></td><td>Show the diff, write nothing</td></tr>
 </tbody></table></div>
 <ul>
 <li data-claim="cli.retries">Up to 3 attempts, same as <code>deploy</code>.</li>
-<li data-claim="cli.fix.class">It only works on definitions that contain a class named <code>_GeneratedModel</code>, which is what <code>deploy</code> writes. Hand-written definitions will not work.</li>
+<li data-claim="cli.fix.class">It finds the class that holds <code>load()</code> and <code>predict()</code> by what it extends and defines, so hand-written and renamed models work too.</li>
+<li data-claim="cli.fix.dry"><code>--dry-run</code> asks for the fix and shows the diff, but writes nothing.</li>
 <li data-claim="cli.validate.subprocess">Like <code>deploy</code>, it runs the definition to test it, in a separate process.</li>
 </ul>
+
+<h2 id="deploy-yaml">init and deploy.yaml</h2>
+<p><code>serveasy init model.pkl</code> inspects the artifact (without loading anything it should not) and writes a <code>deploy.yaml</code> with the name, next free version, device, routing and a sample input it could infer. Edit it, commit it, then run <code>serveasy deploy</code> with no arguments. It will not overwrite an existing file without <code>--force</code>. The keys are checked: an unknown key or a wrong value is an error that names it.</p>
+<pre><code>artifact: "/data/models/sentiment.pkl"
+name: sentiment
+version: v3
+device: cpu            # cpu | gpu
+routing: static        # static | canary | ab
+sample_input: '"great film"'</code></pre>
+
+<h2 id="package-and-export">package, export and --target</h2>
+<p data-claim="cli.package"><code>serveasy package sentiment</code> builds <code>dist/sentiment-v1/</code> and a zip: the model folder, <code>routes.json</code>, a <code>requirements.txt</code> pinned to the versions installed where it was validated, and a manifest with every file's SHA-256 so a copy can be checked against the original.</p>
+<p data-claim="cli.export"><code>serveasy export sentiment --target docker</code> writes the files a platform expects and prints the next steps. It runs nothing. Targets: docker, modal, replicate, bentoml, ray, sagemaker (<code>serveasy export --list</code> shows them).</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Target</th><th>Level</th><th>You get</th></tr></thead>
+<tbody>
+<tr><td><code>docker</code></td><td>automated</td><td><code>Dockerfile</code>, <code>docker-compose.yml</code>, requirements. <code>--target docker</code> can build and run it after you confirm</td></tr>
+<tr><td><code>modal</code></td><td>automated</td><td><code>modal_app.py</code>; <code>modal deploy</code> after you confirm</td></tr>
+<tr><td><code>replicate</code></td><td>guided</td><td><code>cog.yaml</code> and <code>predict.py</code>; the steps are printed, you run <code>cog push</code></td></tr>
+<tr><td><code>bentoml</code>, <code>ray</code>, <code>sagemaker</code></td><td>export</td><td>A service file (or <code>inference.py</code>) and its config</td></tr>
+</tbody></table></div>
+
+<h2 id="client-code-and-benchmarks">snippets, benchmark and recommend</h2>
+<p data-claim="cli.snippets"><code>serveasy snippets sentiment</code> prints curl, Python, JavaScript and embed code for a deployed model, using its recorded sample input.</p>
+<p data-claim="cli.benchmark"><code>serveasy benchmark sentiment -n 200</code> times the model in-process (the model's own cost, no HTTP), or a running server with <code>--url</code>, and reports p50, p95, p99, max and throughput.</p>
+<p data-claim="cli.recommend"><code>serveasy recommend sentiment</code> (or an artifact path) lists the model's capabilities (text, small, cpu_ok…), scores readiness out of 100, and ranks deployment targets with the reasons. A scaffold or an unvalidated deployment costs readiness points.</p>
+
+<h2 id="expose">expose</h2>
+<p data-claim="cli.expose"><code>serveasy expose</code> opens an ngrok or cloudflared tunnel to the local server, only after you confirm (<code>--yes</code> without a terminal), and warns that it puts the server on the public internet. The default API keys are public knowledge: set real ones in <code>.env</code> first.</p>
 
 <h2 id="logs">logs</h2>
 <p>Reads the SQLite event store. See <a href="observe.html#query-them-with-the-logs-command">Observe</a> for examples.</p>

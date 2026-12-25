@@ -25,6 +25,7 @@ desc: Every environment variable, config file, API key scope, executor and stora
 <tr><td><code>OTEL_EXPORTER_OTLP_ENDPOINT</code></td><td>unset</td><td>Turns on trace export; see <a href="observe.html#tracing">Tracing</a></td></tr>
 <tr><td><code>OTEL_SERVICE_NAME</code></td><td><code>serveasy</code></td><td>Service name on traces</td></tr>
 <tr><td><code>GROQ_API_KEY</code></td><td>unset</td><td>Needed only by <code>deploy --ai</code> and <code>fix</code></td></tr>
+<tr><td><code>WORKER_METRICS_PORT</code></td><td>unset</td><td>The arq worker serves its own Prometheus <code>/metrics</code> on this port (the Compose file sets <code>9100</code>)</td></tr>
 <tr><td><code>SERVEASY_LLM_MODEL</code></td><td><code>llama-3.3-70b-versatile</code></td><td>Which Groq model the CLI uses</td></tr>
 </tbody></table></div>
 <p data-claim="env.app">That is the complete list: a scan of the code finds no other variable being read.</p>
@@ -53,8 +54,8 @@ desc: Every environment variable, config file, API key scope, executor and stora
 <div class="tablewrap" data-claim="api.routes api.scope.403 api.scope.admin"><table>
 <thead><tr><th>Scope</th><th>Allows</th><th>If missing</th></tr></thead>
 <tbody>
-<tr><td><code>predict</code></td><td><code>/predict</code>, <code>/predict/batch</code>, <code>/predict/async*</code></td><td><code>500</code></td></tr>
-<tr><td><code>read_models</code></td><td><code>/models</code></td><td><code>500</code></td></tr>
+<tr><td><code>predict</code></td><td><code>/predict</code>, <code>/predict/batch</code>, <code>/predict/async*</code></td><td><code>403</code></td></tr>
+<tr><td><code>read_models</code></td><td><code>/models</code>, <code>/models/{name}/{version}/metadata</code></td><td><code>403</code></td></tr>
 <tr><td><code>admin</code></td><td><code>/admin/*</code>, <code>/debug/*</code></td><td><code>403</code></td></tr>
 <tr><td>(none)</td><td><code>/jobs/{id}</code> works with any valid key</td><td>n/a</td></tr>
 </tbody></table></div>
@@ -75,7 +76,8 @@ DEFAULT_TIMEOUT_S = None</code></pre>
 <li data-claim="exec.workers">The <code>cpu</code> pool has 8 threads by default and the <code>gpu</code> pool 2.</li>
 <li data-claim="exec.gpu.label"><code>gpu</code> is only a name for a second, smaller thread pool. It does no device placement. Putting a model on a GPU is your model code's job.</li>
 <li data-claim="exec.sla">There is no timeout by default. A per-model entry in <code>SLA_TIMEOUTS</code> applies to synchronous requests.</li>
-<li data-claim="exec.timeout">A timeout returns <code>500</code>; the thread is not stopped.</li>
+<li data-claim="exec.timeout">A timeout returns <code>504</code>. A call still waiting in the queue is dropped; one already running is not stopped and finishes in the background.</li>
+<li data-claim="cli.device.saved"><code>serveasy deploy --device gpu</code> records the device in the model's <code>metadata.json</code>, and the server runs that model on the <code>gpu</code> executor without you editing <code>EXECUTION_POLICY</code>. An entry in <code>EXECUTION_POLICY</code> still wins.</li>
 </ul>
 <h3 id="adding-a-custom-executor">Adding a custom executor</h3>
 <p data-claim="exec.custom.ok exec.nodevice">A custom executor only needs <code>submit()</code> and <code>submit_background()</code>. A <code>device</code> attribute is optional (it is used for the executor metric labels and logs), so <code>OnnxExecutor</code> and <code>TritonExecutor</code> work as they are:</p>
@@ -83,7 +85,7 @@ DEFAULT_TIMEOUT_S = None</code></pre>
 executor.device = "onnx"          # optional: a label for metrics and logs
 # register it in serveasy/adapters/http/deps.py get_execution_policy(), then
 # reference "onnx" in EXECUTION_POLICY</code></pre>
-<p data-claim="exec.triton.local"><code>TritonExecutor</code> keeps its URL but never uses it: it runs your function in a local thread pool and sends nothing to Triton. To use Triton, call its client from your model's <code>predict()</code>.</p>
+<p data-claim="exec.triton.client"><code>TritonExecutor(url="triton:8001")</code> opens a gRPC client to that URL (<code>executor.client</code>, <code>is_ready()</code>) and offers <code>infer()</code> for your model's <code>predict()</code> to call. It still runs your callable in a local thread pool, so Triton is used when your code asks for it. Install <code>tritonclient[grpc]</code> to use it.</p>
 
 <h2 id="routing-rules">Routing rules</h2>
 <p>See <a href="traffic.html">Route traffic</a>. <span data-claim="route.defaults route.live">Built-in rules are the <code>ROUTES</code> dictionary in <code>serveasy/config/routing.py</code>. Rules written by <code>serveasy deploy</code> live in <code>routes.json</code> beside the models, override the built-ins, and take effect without a restart.</span></p>

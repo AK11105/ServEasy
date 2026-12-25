@@ -42,7 +42,7 @@ desc: The architecture of ServEasy explained with interactive diagrams: layers, 
 <li data-claim="exec.gpu.label"><code>gpu</code> is a label and a smaller pool, nothing more.</li>
 <li data-claim="exec.sync.offloop">For synchronous requests the handler hands the call to the executor's thread pool and awaits it, so a slow model does not stall the event loop. Very slow work still belongs in <a href="async.html">async jobs</a>.</li>
 <li data-claim="exec.sla">Timeouts are opt-in: there is none unless you add one in <code>sla.py</code>.</li>
-<li data-claim="exec.timeout">When one fires, the request gets <code>500</code>, but the thread keeps running until the model finishes.</li>
+<li data-claim="exec.timeout">When one fires, the request gets <code>504</code>. A call still queued is dropped; a call already running is not stopped and finishes in the background.</li>
 </ul>
 
 <h2 id="jobs">Jobs</h2>

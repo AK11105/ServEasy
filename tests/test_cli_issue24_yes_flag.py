@@ -457,7 +457,7 @@ class TestBackwardCompatibility:
     """Without --yes, the existing behavior is preserved."""
 
     def test_deploy_still_prompts_without_yes(self, monkeypatch):
-        """Without --yes in a TTY, deploy still prompts for deserialization."""
+        """Without --yes in a TTY, deploy still asks before loading a pickle that imports your own code."""
         from serveasy.cli.commands.deploy import run_deploy
 
         monkeypatch.setattr("serveasy.cli.commands.deploy._is_interactive", lambda: True)
@@ -468,7 +468,9 @@ class TestBackwardCompatibility:
                 class_hierarchy=[], input_hint="text", output_hint="int",
                 feature_count=None, class_labels=None,
                 artifact_path=str(FIXTURE), artifact_size_mb=1.0,
-                raw_facts={}, extra={},
+                raw_facts={"deserialization_skipped": True,
+                           "scan": {"verdict": "unknown", "unknown": ["mypkg.Model"], "globals": ["mypkg.Model"]}},
+                extra={},
             ),
         )
 

@@ -22,15 +22,16 @@ desc: Two ways to put your own trained model behind the API: let the CLI generat
   --name sentiment --version v1 --device cpu --routing static \
   --sample-input "this movie was great" --yes</code></pre></li>
 <li><h3>Load it into the server</h3>
-<p data-claim="reload.discover">Nothing to restart. A running server finds a model deployed after it started on the first request. You can also ask it to rescan: <code>POST /admin/models/sentiment/v1/reload</code> with the <code>admin-key</code>.</p>
+<p data-claim="reload.discover">Nothing to restart. A running server finds a model deployed after it started on the first request. You can also ask it to rescan: <code>POST /admin/models/sentiment/v1/reload</code> with the <code>admin-key</code>, or <code>POST /admin/reload</code> to pick up everything new at once.</p>
 <pre><code>curl -X POST http://localhost:8000/admin/models/sentiment/v1/reload -H "X-API-Key: admin-key"</code></pre></li>
 </ol>
 <div class="callout bad"><b>!</b><div>
 <h4>The CLI runs your file and the code it generates.</h4>
-<p data-claim="cli.validate.subprocess cli.gate.unknown">Validation loads your artifact and runs the generated code in a separate Python process. A file is only loaded if you allow it (<code>--allow-load</code>, <code>--yes</code> or answering yes). Only deploy files you trust. <a href="cli.html#will-my-file-be-loaded">See exactly what gets loaded and when.</a></p>
+<p data-claim="cli.validate.subprocess cli.gate.unknown cli.scan">Before anything is loaded, the CLI reads a pickle's imports without running them. A file that imports only well-known ML libraries is loaded to inspect it; one that imports your own code needs <code>--allow-load</code>, <code>--yes</code> or a yes at the prompt; one that imports system calls is refused. Validation runs the generated code in a separate Python process. Only deploy files you trust. <a href="cli.html#will-my-file-be-loaded">See exactly what gets loaded and when.</a></p>
 <p data-claim="cli.llm">No LLM is involved by default. With <code>--ai</code> the artifact's metadata and your sample input are sent to Groq.</p>
 </div></div>
-<p>Things the CLI does not do for you, documented under <a href="help.html#known-issues">known issues</a>: <span data-claim="cli.device.notsaved">it does not save <code>--device</code></span>. <span data-claim="cli.canary.entry cli.nextversion">Routing and version numbers are handled: a canary splits against the version routed so far, and numbering is numeric.</span></p>
+<p><p><span data-claim="cli.device.saved">The device you pick is saved in the model's <code>metadata.json</code> and honoured by the server.</span> <span data-claim="cli.canary.entry cli.nextversion">Routing and version numbers are handled: a canary splits against the version routed so far, and numbering is numeric.</span></p>
+<p data-claim="cli.init">Deploying the same thing repeatedly? <code>serveasy init model.pkl</code> writes a <code>deploy.yaml</code>; after that <code>serveasy deploy</code> alone is enough. To move the model elsewhere use <code>serveasy package</code> or <code>deploy --target docker</code>; for client code, <code>serveasy snippets sentiment</code>. See the <a href="cli.html#deploy-yaml">CLI reference</a>.</p>
 <p>Full flow and every flag: <a href="cli.html">CLI reference</a>.</p>
 
 <h2 id="option-b-write-the-definition-yourself">Option B: write the definition yourself</h2>

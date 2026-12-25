@@ -7,7 +7,7 @@ desc: Prometheus metrics, structured JSON logs, the logs command and optional Op
 <h1>See what it is doing</h1>
 <p class="lede">Three signals: metrics for trends, logs for events, traces for one request's path. Know what each one covers, because some of it is narrower than you would guess.</p>
 
-<div class="callout warn"><b>!</b><div><p data-claim="obs.metrics.syncOnly"><strong>Synchronous requests only.</strong> Request, error and latency metrics are recorded by the synchronous prediction path. Async jobs, whether run in-process or by the worker, are not counted.</p></div></div>
+<div class="callout"><b>i</b><div><p data-claim="obs.metrics.async"><strong>Sync and async are both counted.</strong> Async jobs, whether run in the API process or by the worker, appear in the same request, error and latency metrics and are traced. The worker serves its own <code>/metrics</code> on <code>WORKER_METRICS_PORT</code>, so Prometheus must scrape it too (the bundled config does).</p></div></div>
 
 {{scene:observe}}
 <h2 id="metrics">Metrics</h2>
@@ -16,14 +16,15 @@ desc: Prometheus metrics, structured JSON logs, the logs command and optional Op
 <div class="tablewrap" data-claim="obs.metrics"><table>
 <thead><tr><th>Metric</th><th>Type</th><th>What it counts</th></tr></thead>
 <tbody>
-<tr><td><code>inference_requests_total</code></td><td>counter</td><td>Synchronous requests; a batch counts once</td></tr>
-<tr><td><code>inference_errors_total</code></td><td>counter</td><td>Failed synchronous requests, labelled by <code>error_type</code></td></tr>
-<tr><td><code>inference_latency_seconds</code></td><td>histogram</td><td>Successful single synchronous predictions</td></tr>
+<tr><td><code>inference_requests_total</code></td><td>counter</td><td>Requests, sync and async; a batch counts once</td></tr>
+<tr><td><code>inference_errors_total</code></td><td>counter</td><td>Failed requests, labelled by <code>error_type</code></td></tr>
+<tr><td><code>inference_latency_seconds</code></td><td>histogram</td><td>Successful single predictions, sync and async</td></tr>
 <tr><td><code>executor_inflight</code></td><td>gauge</td><td>Calls running in an executor, by device</td></tr>
 <tr><td><code>executor_timeouts_total</code></td><td>counter</td><td>Calls that hit their timeout</td></tr>
-<tr><td><code>job_queue_depth</code></td><td>gauge</td><td>Meant to be jobs waiting; see warning</td></tr>
+<tr><td><code>job_queue_depth</code></td><td>gauge</td><td>Jobs waiting (pending), read from the job store on every scrape</td></tr>
+<tr><td><code>jobs_by_status</code></td><td>gauge</td><td>Jobs per status: pending, running, succeeded, failed</td></tr>
 </tbody></table></div>
-<div class="callout warn"><b>!</b><div><p data-claim="obs.queue.leak"><code>job_queue_depth</code> goes up when a job is created and down when it starts running. With Redis, those happen in different processes, so the value you scrape only grows. Without Redis it works.</p></div></div>
+<p data-claim="obs.queue.store">Both job gauges are computed from the job store when <code>/metrics</code> is scraped, not counted in memory, so they are correct with Redis, across several API processes, and after a restart.</p>
 <p>Useful queries to start from:</p>
 <pre><code>rate(inference_requests_total[5m])
 rate(inference_errors_total[5m]) / rate(inference_requests_total[5m])
@@ -52,7 +53,7 @@ serveasy logs --purge --older-than 7d --yes</code></pre>
 <p data-claim="cli.flags.logs">Filters: <code>--event --component --model --request-id --job-id --deployment-id --level --since --limit</code>. Output: <code>--format table|json</code>, <code>--follow</code>. Housekeeping: <code>--stats</code>, <code>--purge</code> with <code>--older-than</code> and <code>--yes</code>.</p>
 
 <h2 id="tracing">Tracing</h2>
-<p data-claim="obs.tracing">OpenTelemetry traces are exported over OTLP/gRPC only when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> is set. Spans cover synchronous single predictions; batch and async work has none.</p>
+<p data-claim="obs.tracing">OpenTelemetry traces are exported over OTLP/gRPC only when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> is set. Spans cover single predictions and async jobs; batch calls have none.</p>
 <pre><code>pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-grpc opentelemetry-instrumentation-fastapi
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317</code></pre>
 <p data-claim="obs.tracing.packages">Install all three packages. The code imports the SDK, the OTLP gRPC exporter and the FastAPI instrumentation, and skips whichever is missing instead of failing.</p>

@@ -18,6 +18,8 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <tr><td><span class="method get">GET</span></td><td><a href="#get-predict-async-job-id"><code>/predict/async/{job_id}</code></a></td><td><code>predict</code></td><td>Job status and result</td></tr>
 <tr><td><span class="method get">GET</span></td><td><a href="#get-jobs-job-id"><code>/jobs/{job_id}</code></a></td><td>any key</td><td>Job record</td></tr>
 <tr><td><span class="method get">GET</span></td><td><a href="#get-models"><code>/models</code></a></td><td><code>read_models</code></td><td>List served models</td></tr>
+<tr><td><span class="method get">GET</span></td><td><a href="#get-models-metadata"><code>/models/{name}/{version}/metadata</code></a></td><td><code>read_models</code></td><td>What <code>deploy</code> recorded about a model</td></tr>
+<tr><td><span class="method post">POST</span></td><td><a href="#post-admin-reload"><code>/admin/reload</code></a></td><td><code>admin</code></td><td>Pick up new and changed models</td></tr>
 <tr><td><span class="method post">POST</span></td><td><a href="#post-admin-models-name-version-reload"><code>/admin/models/{name}/{version}/reload</code></a></td><td><code>admin</code></td><td>Reload one model</td></tr>
 <tr><td><span class="method get">GET</span></td><td><a href="#get-admin-models-memory"><code>/admin/models/memory</code></a></td><td><code>admin</code></td><td>Cache contents</td></tr>
 <tr><td><span class="method get">GET</span></td><td><a href="#get-debug-models-loaded"><code>/debug/models/loaded</code></a></td><td><code>admin</code></td><td>Loaded pipelines</td></tr>
@@ -55,7 +57,8 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <tr><td><code>data</code></td><td>yes</td><td>Any JSON value your preprocessor accepts</td></tr>
 </tbody></table></div>
 <p data-claim="api.predict">Response <code>200</code>: <code>{"result": …}</code>. No job ID is returned.</p>
-<p data-claim="api.version.400">Unknown model or version: <code>400</code> with <code>"Model 'x' with version 'y' not found."</code>. Other failures inside the pipeline, including a validator rejection, a timeout and a missing routing rule: <code>500</code>.</p>
+<p data-claim="api.version.400">Unknown model or version: <code>400</code> with <code>"Model 'x' with version 'y' not found."</code>. A request that exceeds its SLA timeout: <code>504</code>. Other failures inside the model: <code>500</code>.</p>
+<p data-claim="api.bytes">Binary data goes in a JSON envelope: <code>{"data": {"_bytes": "&lt;base64&gt;"}}</code> arrives in your model as <code>bytes</code>, and <code>bytes</code> your model returns come back as the same envelope. Invalid base64 returns <code>400</code>.</p>
 
 <div class="endpoint" id="post-predict-batch"><span class="method post">POST</span><h3 id="post-predict-batch-h">/predict/batch</h3><span class="chip scope">scope: predict</span></div>
 <pre><code>curl -X POST http://localhost:8000/predict/batch \
@@ -87,6 +90,13 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <p data-claim="api.reload">Response <code>200</code>: <code>{"reloaded": true, "model": "echo", "version": "v1"}</code>. Unknown model: <code>404</code>.</p>
 <p data-claim="reload.discover reload.edit">A model added after startup is found on its first request, so reload is optional there. Reload also re-reads an edited <code>definition.py</code> from disk and rebuilds the pipeline. It affects only the process that received the call.</p>
 
+<div class="endpoint" id="get-models-metadata"><span class="method get">GET</span><h3 id="get-models-metadata-h">/models/{name}/{version}/metadata</h3><span class="chip scope">scope: read_models</span></div>
+<p data-claim="api.metadata">Returns what <code>serveasy deploy</code> recorded in <code>metadata.json</code>: framework, input and output hints, device, routing, sample input, artifact size and SHA-256, how the code was generated and whether it was validated. For models that were not deployed by the CLI it returns just <code>{"name", "version", "recorded": false}</code>. Unknown model: <code>404</code>.</p>
+
+<div class="endpoint" id="post-admin-reload"><span class="method post">POST</span><h3 id="post-admin-reload-h">/admin/reload</h3><span class="chip scope">scope: admin</span></div>
+<pre><code>curl -X POST http://localhost:8000/admin/reload -H "X-API-Key: admin-key"</code></pre>
+<p data-claim="api.admin.reload">Response <code>200</code>: <code>{"rescanned": true, "added": [...], "reloaded": [...]}</code>. It registers models deployed since startup and reloads any whose <code>definition.py</code> changed. Use it after a <code>deploy</code> or a file sync. It affects only the process that received the call.</p>
+
 <div class="endpoint" id="get-admin-models-memory"><span class="method get">GET</span><h3 id="get-admin-models-memory-h">/admin/models/memory</h3><span class="chip scope">scope: admin</span></div>
 <p data-claim="api.memory">Returns <code>{"loaded": n, "max_loaded": null, "models": […]}</code>. It lists names in least-recently-used order, not memory sizes. <code>max_loaded</code> is <code>null</code> (no limit) because the server never sets one.</p>
 
@@ -115,5 +125,6 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <tr><td><code>403</code></td><td><span data-claim="api.scope.403">Missing <code>predict</code>/<code>read_models</code> scope</span></td></tr>
 <tr><td><code>404</code></td><td><span data-claim="api.jobs.unknown.404">Unknown or foreign job id</span></td></tr>
 <tr><td><code>500</code></td><td>Any exception in the model</td></tr>
+<tr><td><code>504</code></td><td data-claim="exec.timeout">The request exceeded its SLA timeout</td></tr>
 <tr><td><code>503</code></td><td data-claim="api.ready.503"><code>/ready</code> while loading</td></tr>
 </tbody></table></div>

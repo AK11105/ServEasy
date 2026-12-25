@@ -177,13 +177,13 @@ export const observe: SceneDef = {
   tokens: [{ id: 'mt', label: 'counters', hidden: true }, { id: 'lt', label: 'log line', kind: 'warn', hidden: true }, { id: 'tt', label: 'span', kind: 'ok', hidden: true }],
   steps: [
     { at: ['api', 'm1', 'm2', 'm3'], title: 'Metrics',
-      text: c('obs.metrics', 'Request, error and latency metrics are served in Prometheus format at <code>/metrics</code>,') + ' ' + c('obs.metrics.syncOnly', 'for synchronous requests only.'),
+      text: c('obs.metrics', 'Request, error and latency metrics are served in Prometheus format at <code>/metrics</code>,') + ' ' + c('obs.metrics.async', 'for sync requests and async jobs alike.'),
       acts: [{ do: 'spawn', tok: 'mt', node: 'api' }, { do: 'go', tok: 'mt', edge: 'o1', t: 0.4 }, { do: 'go', tok: 'mt', edge: 'o2', t: 1.4 }, { do: 'go', tok: 'mt', edge: 'o3', t: 2.3 }, { do: 'drop', tok: 'mt', t: 3.2 }] },
     { at: ['api', 'l1', 'l2', 'l3'], title: 'Logs',
       text: c('obs.logsinks', 'Logs are JSON on stdout. Outside production every event is also stored in a SQLite file that the <code>logs</code> command reads.'),
       acts: [{ do: 'spawn', tok: 'lt', node: 'api' }, { do: 'go', tok: 'lt', edge: 'o4', t: 0.4 }, { do: 'go', tok: 'lt', edge: 'o5', t: 1.4 }, { do: 'go', tok: 'lt', edge: 'o6', t: 2.3 }, { do: 'drop', tok: 'lt', t: 3.2 }] },
     { at: ['api', 't1', 't2'], title: 'Traces',
-      text: c('obs.tracing', 'Traces are exported over OTLP/gRPC only when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> is set, for synchronous single predictions.'),
+      text: c('obs.tracing', 'Traces are exported over OTLP/gRPC only when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> is set, for single predictions and async jobs.'),
       acts: [{ do: 'spawn', tok: 'tt', node: 'api' }, { do: 'go', tok: 'tt', edge: 'o7', t: 0.4 }, { do: 'go', tok: 'tt', edge: 'o8', t: 1.4 }, { do: 'drop', tok: 'tt', t: 2.4 }] },
   ],
 };

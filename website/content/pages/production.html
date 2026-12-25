@@ -57,7 +57,8 @@ GRAFANA_PASSWORD=&lt;strong password&gt;</code></pre>
 <ul>
 <li data-claim="exec.sync.offloop">A synchronous prediction runs on a worker thread of its executor, so one slow model does not stall the event loop, but it does hold a worker. Size <code>CPU_EXECUTOR_WORKERS</code> for your slowest model, or move it to <a href="async.html">async jobs</a>.</li>
 <li data-claim="rate.mode">With several API processes, set <code>REDIS_URL</code>: otherwise each process counts rate limits on its own.</li>
-<li data-claim="obs.queue.leak">With Redis, the <code>job_queue_depth</code> gauge only goes up. Do not alert on it.</li>
+<li data-claim="obs.alerts">Alert rules ship in <code>deploy/prometheus/alerts.yml</code>: API and worker down, error rate, p95 latency, executor timeouts and saturation, queue backlog and failing jobs. <code>job_queue_depth</code> is read from the job store, so alerting on it is safe with Redis.</li>
+<li data-claim="obs.loki">The <code>observability</code> profile also starts Loki and Grafana Alloy: Alloy ships the api and worker JSON logs to Loki, and Grafana has Loki as a data source.</li>
 <li data-claim="infra.pg.required">If <code>DATABASE_URL</code> is set but Postgres is down, the server will not start. There is no fallback to SQLite.</li>
 </ul>
 

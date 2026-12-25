@@ -47,7 +47,7 @@ def main() -> None:
                                help="Say what was found, how the code will be written and why, before doing it")
     deploy_parser.add_argument("--target", dest="target", default=None,
                                help="After deploying, prepare it for another platform "
-                                    "(docker, modal, replicate, bentoml, ray, sagemaker, local). See `serveasy export --list`.")
+                                    "(docker, modal, replicate, bentoml, ray, sagemaker, local). Run `serveasy export` with no arguments to list them.")
     deploy_parser.add_argument("--mode", dest="mode", choices=["local", "lan", "public"], default=None,
                                help="Where the endpoint should be reachable (default: local). "
                                     "lan and public print the exact commands; nothing is exposed automatically.")

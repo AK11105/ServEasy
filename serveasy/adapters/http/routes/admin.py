@@ -32,7 +32,7 @@ def reload_all(
     except PermissionError as e:
         raise HTTPException(status_code=403, detail=str(e))
 
-    return {"reloaded": True, **registry.rescan()}
+    return {"rescanned": True, **registry.rescan()}
 
 
 @router.post("/models/{name}/{version}/reload")
