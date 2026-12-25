@@ -33,6 +33,34 @@ class InferenceExecutionError(PredictionError):
     pass
 
 
+class InvalidInputError(PredictionError):
+    """The model itself refused the caller's data (HTTP 422): a wrong feature count, a missing key, a bad type.
+    The model's own message is passed on, because it is what tells the caller what to fix."""
+
+
+# What a loaded model raises when it does not like what it was given. Anything else is a fault on our side (500).
+# Only exceptions from running the caller's data count: a broken definition.py or load() is never the caller's doing.
+_INPUT_ERRORS = (ValueError, TypeError, KeyError, IndexError)
+
+
+class _Rejected(Exception):
+    """Wraps what a model raised while processing the caller's data, so it can be told from a fault in loading it."""
+
+
+def _guard(call):
+    try:
+        return call()
+    except ValidationError:
+        raise                       # the request itself was malformed (e.g. bad base64): that has its own 400
+    except _INPUT_ERRORS as e:
+        raise _Rejected(e) from e
+
+
+def _input_message(e: Exception) -> str:
+    original = e.__cause__ if isinstance(e, _Rejected) and e.__cause__ is not None else e
+    return f"The model could not process this input: {type(original).__name__}: {str(original)[:300]}"
+
+
 class InferenceTimeoutError(InferenceExecutionError):
     """The model did not answer within its time budget (HTTP 504, not a server fault)."""
 
@@ -97,7 +125,7 @@ class PredictionService:
                 # Only the CPU-bound pipeline.run() goes into the thread pool.
                 # Off the event loop: a slow model must not stall every other request.
                 result = await asyncio.to_thread(
-                    executor.submit, lambda: pipeline.run(payload), timeout_s=effective_timeout
+                    executor.submit, lambda: _guard(lambda: pipeline.run(payload)), timeout_s=effective_timeout
                 )
 
                 await self._job_service.mark_succeeded(job_id, result)
@@ -152,6 +180,17 @@ class PredictionService:
                     version=version, tenant_id=tenant_id, error_type=type(e).__name__, status="failed",
                 )
                 raise PredictionError(f"Invalid input: {e}") from e
+
+            except _Rejected as e:
+                INFERENCE_ERRORS.labels(model_name, version, "invalid_input", tenant_id).inc()
+                await self._job_service.mark_failed(job_id, error_types=type(e).__name__, error_message=str(e))
+                span.record_exception(e)
+                logger.warning(
+                    event="PredictionFailed", component=_COMPONENT,
+                    request_id=request_id, job_id=str(job_id), model_id=model_name,
+                    version=version, tenant_id=tenant_id, error_type=type(e).__name__, status="failed",
+                )
+                raise InvalidInputError(_input_message(e)) from e
 
             except Exception as e:
                 INFERENCE_ERRORS.labels(model_name, version, "inference_error", tenant_id).inc()
@@ -227,7 +266,7 @@ class PredictionService:
             )
 
             result = await asyncio.to_thread(
-                executor.submit_batch, lambda: pipeline.run_batch(payloads), timeout_s=effective_timeout
+                executor.submit_batch, lambda: _guard(lambda: pipeline.run_batch(payloads)), timeout_s=effective_timeout
             )
 
             await self._job_service.mark_succeeded(job_id, result)
@@ -267,6 +306,16 @@ class PredictionService:
                 version=version, tenant_id=tenant_id, error_type=type(e).__name__, status="failed",
             )
             raise PredictionError(f"Invalid input: {e}") from e
+
+        except _Rejected as e:
+            INFERENCE_ERRORS.labels(model_name, version, "invalid_input", tenant_id).inc()
+            await self._job_service.mark_failed(job_id, error_types=type(e).__name__, error_message=str(e))
+            logger.warning(
+                event="PredictionFailed", component=_COMPONENT,
+                request_id=request_id, job_id=str(job_id), model_id=model_name,
+                version=version, tenant_id=tenant_id, error_type=type(e).__name__, status="failed",
+            )
+            raise InvalidInputError(_input_message(e)) from e
 
         except Exception as e:
             INFERENCE_ERRORS.labels(model_name, version, "inference_error", tenant_id).inc()

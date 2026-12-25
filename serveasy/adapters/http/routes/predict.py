@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 
 from serveasy.adapters.http.schemas import PredictRequest, PredictResponse
 from serveasy.services import (
-    PredictionError, PredictionService, InferenceExecutionError, InferenceTimeoutError,
+    PredictionError, PredictionService, InferenceExecutionError, InferenceTimeoutError, InvalidInputError,
 )
 from serveasy.adapters.http.deps import get_prediction_service
 from serveasy.security.permissions import require_scope
@@ -38,6 +38,8 @@ async def predict(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(e),
         )
+    except InvalidInputError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
     except PredictionError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

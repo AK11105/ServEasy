@@ -19,6 +19,7 @@ def _is_interactive() -> bool:
 
 
 _SAFE_COMPONENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_WINDOWS_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
 
 
 def _validate_path_component(label: str, value: str) -> None:
@@ -28,6 +29,9 @@ def _validate_path_component(label: str, value: str) -> None:
             f"{label} must contain only letters, digits, '.', '_', '-' and start with a "
             f"letter or digit (got {value!r})"
         )
+    # A models folder must also be valid on Windows, where these names are devices and a trailing dot is dropped.
+    if value.endswith(".") or value.split(".")[0].lower() in _WINDOWS_RESERVED:
+        raise ValueError(f"{label} {value!r} is not allowed (reserved on Windows, or ends with a dot)")
 
 
 @dataclass

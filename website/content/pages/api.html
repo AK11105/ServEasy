@@ -57,7 +57,7 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <tr><td><code>data</code></td><td>yes</td><td>Any JSON value your preprocessor accepts</td></tr>
 </tbody></table></div>
 <p data-claim="api.predict">Response <code>200</code>: <code>{"result": …}</code>. No job ID is returned.</p>
-<p data-claim="api.version.400">Unknown model or version: <code>400</code> with <code>"Model 'x' with version 'y' not found."</code>. A request that exceeds its SLA timeout: <code>504</code>. Other failures inside the model: <code>500</code>.</p>
+<p data-claim="api.version.400">Unknown model or version: <code>400</code> with <code>"Model 'x' with version 'y' not found."</code>. A request that exceeds its SLA timeout: <code>504</code>. If the model itself rejects your data (a wrong number of features, a missing key, a bad type), the answer is <code data-claim="api.input.422">422</code> with the model's own message, so you can see what to fix. Any other failure inside the model is a <code>500</code> with no details.</p>
 <p data-claim="api.bytes">Binary data goes in a JSON envelope: <code>{"data": {"_bytes": "&lt;base64&gt;"}}</code> arrives in your model as <code>bytes</code>, and <code>bytes</code> your model returns come back as the same envelope. Invalid base64 returns <code>400</code>.</p>
 
 <div class="endpoint" id="post-predict-batch"><span class="method post">POST</span><h3 id="post-predict-batch-h">/predict/batch</h3><span class="chip scope">scope: predict</span></div>
@@ -119,12 +119,12 @@ desc: Every ServEasy HTTP endpoint with its request, response, required scope an
 <tr><td><code>403</code></td><td data-claim="api.scope.admin">No <code>admin</code> scope on admin or debug routes</td></tr>
 <tr><td><code>404</code></td><td><span data-claim="api.async.unknown.404">Unknown async job</span>, <span data-claim="api.reload">unknown model on reload</span></td></tr>
 <tr><td><code>413</code></td><td data-claim="api.payload.413">Body over 1,000,000 bytes</td></tr>
-<tr><td><code>422</code></td><td data-claim="api.schema.422 api.batch.bounds">Schema mismatch, bad UUID, batch size outside 1 to 256</td></tr>
+<tr><td><code>422</code></td><td data-claim="api.schema.422 api.batch.bounds api.input.422">Schema mismatch, bad UUID, batch size outside 1 to 256, or data the model itself rejects</td></tr>
 <tr><td><code>429</code></td><td data-claim="rate.predict">Rate limit</td></tr>
 <tr><td><code>400</code></td><td><span data-claim="api.validator.400">Validator rejection</span>, <span data-claim="api.noroute.400 api.async.routing">no version and no routing rule</span></td></tr>
 <tr><td><code>403</code></td><td><span data-claim="api.scope.403">Missing <code>predict</code>/<code>read_models</code> scope</span></td></tr>
 <tr><td><code>404</code></td><td><span data-claim="api.jobs.unknown.404">Unknown or foreign job id</span></td></tr>
-<tr><td><code>500</code></td><td>Any exception in the model</td></tr>
+<tr><td><code>500</code></td><td>Any other exception in the model</td></tr>
 <tr><td><code>504</code></td><td data-claim="exec.timeout">The request exceeded its SLA timeout</td></tr>
 <tr><td><code>503</code></td><td data-claim="api.ready.503"><code>/ready</code> while loading</td></tr>
 </tbody></table></div>

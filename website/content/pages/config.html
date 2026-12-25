@@ -29,6 +29,7 @@ desc: Every environment variable, config file, API key scope, executor and stora
 <tr><td><code>WORKER_METRICS_PORT</code></td><td>unset</td><td>The arq worker serves its own Prometheus <code>/metrics</code> on this port (the Compose file sets <code>9100</code>)</td></tr>
 <tr><td><code>SERVEASY_CACHE</code></td><td><code>1</code></td><td>Set to <code>0</code> to turn the CLI's inspection and LLM caches off</td></tr>
 <tr><td><code>SERVEASY_INSPECT_TIMEOUT</code></td><td><code>180</code></td><td>Seconds the CLI waits for the isolated inspection process (large models on a cold disk can need longer)</td></tr>
+<tr><td><code>SERVEASY_DEBUG</code></td><td>unset</td><td>Set to <code>1</code> to print the full traceback of every failed validation attempt (by default one line and a hint)</td></tr>
 <tr><td><code>SERVEASY_LLM_MODEL</code></td><td><code>llama-3.3-70b-versatile</code></td><td>Which Groq model the CLI uses</td></tr>
 </tbody></table></div>
 <p data-claim="env.app">That is the complete list: a scan of the code finds no other variable being read.</p>

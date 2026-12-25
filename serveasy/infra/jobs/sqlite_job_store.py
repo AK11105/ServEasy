@@ -47,9 +47,9 @@ class SQLiteJobStore(JobStore):
             # Relative to the working directory; create the folder on first use.
             Path(db_path).expanduser().parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
-        self._shared_conn: sqlite3.Connection | None = (
-            self._make_conn() if db_path == ":memory:" else None
-        )
+        # One connection for the life of the store. Every access already holds self._lock, and opening a
+        # new connection (plus two PRAGMAs) per write cost about 25 ms each on Windows: three per /predict.
+        self._shared_conn: sqlite3.Connection | None = self._make_conn()
         self._migrate()
 
     def _make_conn(self) -> sqlite3.Connection:

@@ -128,11 +128,18 @@ def _write_routing(routing_path: Path | None, name: str, version: str, strategy:
         return routing_path
     from serveasy.config.routing import ROUTES
     from serveasy.services import routing_store
-    previous = routing_store.load().get(name) or ROUTES.get(name)
-    entry, note = routing_store.build_entry(version, strategy, previous)
-    if note:
+    notes: list[str] = []
+
+    def make(stored: dict | None) -> dict:
+        entry, note = routing_store.build_entry(version, strategy, stored or ROUTES.get(name))
+        if note:
+            notes.append(note)
+        return entry
+
+    target = routing_store.update(name, make)
+    for note in notes:
         print(f"  (Note: {note})")
-    return routing_store.upsert(name, entry)
+    return target
 
 
 def _copy_artifact(src: str, dest: Path) -> None:

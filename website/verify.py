@@ -133,6 +133,40 @@ def _():
     assert "not found" in r.json()["detail"]
 
 
+@claim("api.input.422", "When the model itself rejects the data it was sent (ValueError, TypeError, KeyError or IndexError while predicting) the answer is 422 with the model's own message; any other exception inside the model is a 500 without details")
+def _():
+    code = '''
+import os, textwrap
+from pathlib import Path
+d = Path("models_tmp/picky/v1"); d.mkdir(parents=True)
+(d / "definition.py").write_text(textwrap.dedent("""
+    from serveasy.domain.models.base import BaseModel
+    from serveasy.domain.pipelines.base import InferencePipeline
+    from serveasy.domain.processing.pre import IdentityPreprocessor
+    from serveasy.domain.processing.post import IdentityPostprocessor
+    MODEL_NAME = "picky"; MODEL_VERSION = "v1"
+    class M(BaseModel):
+        def load(self): pass
+        def predict(self, x):
+            if x == "fault": raise RuntimeError("secret internals")
+            if len(x) != 3: raise ValueError("expected 3 features")
+            return sum(x)
+    def build_pipeline():
+        return InferencePipeline(preprocessor=IdentityPreprocessor(), model=M(), postprocessor=IdentityPostprocessor())
+"""), encoding="utf-8")
+os.environ["MODELS_DIR"] = str(Path("models_tmp").resolve())
+from fastapi.testclient import TestClient
+from serveasy.adapters.http.app import app
+with TestClient(app, raise_server_exceptions=False) as c:
+    H = {"X-API-Key": "dev-key"}
+    bad = c.post("/predict", headers=H, json={"model": "picky", "version": "v1", "data": [1]})
+    fault = c.post("/predict", headers=H, json={"model": "picky", "version": "v1", "data": "fault"})
+print("RESULT", bad.status_code, "expected 3 features" in bad.text, fault.status_code, "secret" in fault.text)
+'''
+    out = run_py(code, {"API_KEYS": "dev-key:t_in:predict", "RATE_LIMIT_PER_SECOND": "0"}, cwd=Path(tempfile.mkdtemp()))
+    assert "RESULT 422 True 500 False" in out.stdout, out.stdout + out.stderr[-400:]
+
+
 @claim("api.schema.422", "A body that does not match the schema returns 422")
 def _():
     eq(client().post("/predict", json={"model": "echo"}, headers=A).status_code, 422)
@@ -581,7 +615,7 @@ def _():
 APP_ENV = ["API_KEYS", "ENV", "DATABASE_URL", "REDIS_URL", "SQLITE_DB_PATH", "CPU_EXECUTOR_WORKERS", "GPU_EXECUTOR_WORKERS",
            "LOG_LEVEL", "LOG_ERROR_FILE", "LOG_DB_PATH", "LOG_RETENTION_DAYS", "OTEL_EXPORTER_OTLP_ENDPOINT",
            "OTEL_SERVICE_NAME", "GROQ_API_KEY", "SERVEASY_LLM_MODEL", "MODELS_DIR", "ROUTING_FILE", "WORKER_METRICS_PORT",
-           "SERVEASY_CACHE", "SERVEASY_INSPECT_TIMEOUT", "RATE_LIMIT_PER_SECOND"]
+           "SERVEASY_CACHE", "SERVEASY_INSPECT_TIMEOUT", "SERVEASY_DEBUG", "RATE_LIMIT_PER_SECOND"]
 COMPOSE_ENV = ["POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "REDIS_PASSWORD", "API_MEMORY_LIMIT", "GRAFANA_PASSWORD"]
 
 
@@ -850,7 +884,8 @@ def _():
     from serveasy.cli.core.templates import ladder
     m = ArtifactMetadata(framework="generic", class_name="X", class_hierarchy=["X"], input_hint=None, output_hint=None, feature_count=None,
                          class_labels=None, artifact_path="a.pkl", artifact_size_mb=0.0, raw_facts={"format": "pickle", "methods": ["__call__"]})
-    assert "self._model(x)" in ladder(m, "a.pkl")[0].predict_body       # a callable gets the single item, not a batch of one
+    first = ladder(m, "a.pkl")[0].predict_body
+    assert "arg = x" in first and "self._model(arg)" in first          # a callable gets the single item, not a batch of one
     assert 'SERVEASY_CACHE' in src("serveasy/cli/core/cache.py")
 
 
@@ -884,7 +919,7 @@ def _():
 @claim("cli.size.limit", "A pickle over 100 MB is never deserialized during inspection unless the static scan found only known ML library imports; those load whatever their size")
 def _():
     s = src("serveasy/cli/core/inspector.py")
-    assert "_SIZE_LIMIT_MB = 100.0" in s and "exceeds {_SIZE_LIMIT_MB} MB size limit" in s
+    assert "_SIZE_LIMIT_MB = 100.0" in s and "size limit for deserialization" in s
     assert '_verdict == "known":' in s and 'raw["artifact_size_mb"] <= _SIZE_LIMIT_MB:' not in s
 
 
@@ -1042,7 +1077,7 @@ def _():
 @claim("ops.limits.thresholds", "Rate limits are keyed by tenant and apply to exact paths /predict and /models")
 def _():
     s = src("serveasy/adapters/http/middleware/rate_limit.py")
-    assert '"/predict": make_rate_limiter(rate=10, per_seconds=1' in s and '"/models"' in s
+    assert '"/predict": make_rate_limiter(rate=n, per_seconds=1' in s and '"/models"' in s and '"RATE_LIMIT_PER_SECOND", "10"' in s
 
 
 @claim("cli.gate.magic45", "An unrecognised extension with a protocol 4 or 5 pickle is still recognised as a pickle and is NOT loaded without --allow-load")
@@ -1388,7 +1423,8 @@ print("MINE", m0["deserialization_skipped"], m1["deserialization_skipped"])
 def _():
     d = TMP / "nontty2"
     d.mkdir()
-    (d / "x.pkl").write_bytes(b"not really a pickle")
+    import pickle
+    (d / "x.pkl").write_bytes(pickle.dumps({"a": 1}))
     out = run_cli(["deploy", "x.pkl"], cwd=d)
     assert out.returncode == 1 and "Missing: --name, --version, --device, --routing, --sample-input" in out.stdout + out.stderr, out.stdout[-300:]
     out = run_cli(["deploy", "x.pkl", "--yes"], cwd=d)

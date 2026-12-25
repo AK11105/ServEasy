@@ -7,7 +7,10 @@ are the base; entries in this file override them by model name.
 from __future__ import annotations
 
 import json
+import os
 import threading
+import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable
 
@@ -27,15 +30,58 @@ def load(path: Path | None = None) -> dict:
     return {k: v for k, v in data.items() if isinstance(v, dict) and v.get("strategy") in _VALID}
 
 
-def upsert(name: str, entry: dict, path: Path | None = None) -> Path:
+@contextmanager
+def _locked(p: Path, timeout: float = 30.0):
+    """Exclusive lock for read-modify-write of the routes file, shared by every `serveasy deploy` process.
+    A lock file older than 30 s belongs to a process that died, and is taken over."""
+    lock = p.with_suffix(p.suffix + ".lock")
+    deadline = time.time() + timeout
+    while True:
+        try:
+            os.close(os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except FileExistsError:
+            try:
+                if time.time() - lock.stat().st_mtime > 30:
+                    lock.unlink(missing_ok=True)
+                    continue
+            except OSError:
+                pass
+            if time.time() > deadline:
+                raise TimeoutError(f"could not lock {lock} within {timeout:.0f}s")
+            time.sleep(0.03)
+    try:
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def _write_atomic(p: Path, data: dict) -> None:
+    tmp = p.with_suffix(f"{p.suffix}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    for attempt in range(20):             # Windows refuses to replace a file another process has open for a moment
+        try:
+            tmp.replace(p)
+            return
+        except PermissionError:
+            time.sleep(0.05)
+    tmp.replace(p)
+
+
+def update(name: str, make_entry: Callable[[dict | None], dict], path: Path | None = None) -> Path:
+    """Set `name`'s rule to make_entry(previous rule), holding the lock for the whole read-modify-write,
+    so deployments running at the same time cannot lose each other's rules."""
     p = path or routes_file()
     p.parent.mkdir(parents=True, exist_ok=True)
-    data = load(p)
-    data[name] = entry
-    tmp = p.with_suffix(p.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    tmp.replace(p)
+    with _locked(p):
+        data = load(p)
+        data[name] = make_entry(data.get(name))
+        _write_atomic(p, data)
     return p
+
+
+def upsert(name: str, entry: dict, path: Path | None = None) -> Path:
+    return update(name, lambda _previous: entry, path)
 
 
 def _previous_version(entry: dict | None) -> str | None:

@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from serveasy.adapters.http.schemas import PredictBatchResponse, PredictBatchRequest
 from serveasy.adapters.http.deps import get_prediction_service
 from serveasy.services.prediction_service import (
-    PredictionError, PredictionService, InferenceExecutionError, InferenceTimeoutError,
+    PredictionError, PredictionService, InferenceExecutionError, InferenceTimeoutError, InvalidInputError,
 )
 from serveasy.security.permissions import require_scope
 
@@ -30,5 +30,7 @@ async def predict_batch(
         raise HTTPException(status_code=504, detail=str(e))
     except InferenceExecutionError as e:
         raise HTTPException(status_code=500, detail=str(e))
+    except InvalidInputError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except PredictionError as e:
         raise HTTPException(status_code=400, detail=str(e))
