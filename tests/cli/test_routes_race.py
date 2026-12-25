@@ -25,10 +25,10 @@ for round_ in range(5):
 def test_parallel_processes_keep_every_rule(tmp_path):
     routes = tmp_path / "routes.json"
     env = {"PYTHONPATH": str(ROOT), "SYSTEMROOT": "C:\\Windows", "PATH": ""}
-    procs = [subprocess.Popen([sys.executable, "-c", _WORKER, str(routes), f"m{i}"], env=env) for i in range(8)]
-    assert [p.wait(timeout=120) for p in procs] == [0] * 8
+    procs = [subprocess.Popen([sys.executable, "-c", _WORKER, str(routes), f"m{i}"], env=env) for i in range(24)]   # 24 at once: on Windows a lock being deleted raises PermissionError, not FileExistsError
+    assert [p.wait(timeout=300) for p in procs] == [0] * 24
     data = json.loads(routes.read_text(encoding="utf-8"))
-    assert len(data) == 40, sorted(set(f"m{i}-{r}" for i in range(8) for r in range(5)) - set(data))
+    assert len(data) == 120, sorted(set(f"m{i}-{r}" for i in range(24) for r in range(5)) - set(data))
     assert not list(tmp_path.glob("*.lock")) and not list(tmp_path.glob("*.tmp"))
 
 

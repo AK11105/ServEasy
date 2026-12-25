@@ -253,7 +253,7 @@ def _extract_pickle(p: str, raw: dict) -> None:
     raw["has_predict"] = hasattr(obj, "predict")
     raw["has_predict_proba"] = hasattr(obj, "predict_proba")
     raw["has_steps"] = hasattr(obj, "steps")
-    raw["methods"] = [n for n in ("predict", "transform", "encode", "__call__")
+    raw["methods"] = [n for n in ("predict", "transform", "encode", "__call__", "predict_proba")
                       if callable(getattr(obj, n, None))]
     raw["method_params"] = {{}}
     for _m in raw["methods"]:

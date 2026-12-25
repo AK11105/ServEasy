@@ -129,19 +129,25 @@ _ONNX_LOAD = '''\
 def load(self) -> None:
     import onnxruntime as ort
     self._session = ort.InferenceSession({path!r}, providers=["CPUExecutionProvider"])
-    self._input = self._session.get_inputs()[0]'''
+    self._inputs = self._session.get_inputs()
+    self._input = self._inputs[0]'''
 
 _ONNX_PREDICT = '''\
 def predict(self, x):
     import numpy as np
-    kind = self._input.type
-    if kind == "tensor(string)":
-        arr = np.asarray([x if isinstance(x, (list, tuple)) else [x]], dtype=object)
-    else:
+
+    def as_array(spec, value):
+        if spec.type == "tensor(string)":
+            return np.asarray([value if isinstance(value, (list, tuple)) else [value]], dtype=object)
         dtype = {"tensor(float)": np.float32, "tensor(double)": np.float64,
-                 "tensor(int64)": np.int64, "tensor(int32)": np.int32}.get(kind, np.float32)
-        arr = np.asarray([x], dtype=dtype)
-    out = self._session.run(None, {self._input.name: arr})[0][0]
+                 "tensor(int64)": np.int64, "tensor(int32)": np.int32}.get(spec.type, np.float32)
+        return np.asarray([value], dtype=dtype)
+
+    if len(self._inputs) > 1 and isinstance(x, dict):      # several named inputs: send {"name": value, ...}
+        feeds = {i.name: as_array(i, x[i.name]) for i in self._inputs}
+    else:
+        feeds = {self._input.name: as_array(self._input, x)}
+    out = self._session.run(None, feeds)[0][0]
 ''' + _TO_PLAIN
 
 
@@ -166,6 +172,8 @@ def predict(self, x):
     import torch
     with torch.no_grad():
         out = self._model(torch.as_tensor(x, dtype=torch.float32).unsqueeze(0))
+    if isinstance(out, dict):                      # several named outputs
+        return {str(k): v[0].tolist() for k, v in out.items()}
     if isinstance(out, (tuple, list)):
         out = out[0]
     return out[0].tolist()'''
@@ -193,7 +201,15 @@ def predict(self, x):
     out = self._pipe(x)
     if isinstance(out, list) and len(out) == 1:
         out = out[0]
-    return out'''
+    def plain(v):
+        if isinstance(v, dict):
+            return {str(k): plain(i) for k, i in v.items()}
+        if isinstance(v, (list, tuple)):
+            return [plain(i) for i in v]
+        if hasattr(v, "tolist"):
+            return v.tolist()
+        return v
+    return plain(out)'''
 
 _HF_FEATURES_PREDICT = '''\
 def predict(self, x):
@@ -316,7 +332,7 @@ _ADAPT = '''\
     else:
         arg = [x]'''
 
-_ENTRY_ORDER = ("predict", "transform", "encode", "__call__")
+_ENTRY_ORDER = ("predict", "transform", "encode", "__call__", "predict_proba")
 _SINGLE_ITEM_NAMES = ("text", "sentence", "string", "s", "query", "prompt", "document", "doc", "item", "sample", "image", "img")
 _MODEL_KEYS = ("model", "estimator", "clf", "classifier", "regressor", "pipeline", "pipe", "net", "best_estimator")
 

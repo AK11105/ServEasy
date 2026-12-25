@@ -37,14 +37,14 @@ class PickleExtractor(BaseExtractor):
         raw_facts["has_predict"] = hasattr(obj, "predict")
         raw_facts["has_predict_proba"] = hasattr(obj, "predict_proba")
         raw_facts["has_steps"] = hasattr(obj, "steps")
-        raw_facts["methods"] = [n for n in ("predict", "transform", "encode", "__call__")
+        raw_facts["methods"] = [n for n in ("predict", "transform", "encode", "__call__", "predict_proba")
                                 if callable(getattr(obj, n, None))]
         if not raw_facts["methods"] and isinstance(obj, (dict, list, tuple)):
             # A bundle ({"model": ..., "scaler": ...}): say what is inside, so the code can pick the right part.
             _parts = list((obj.items() if isinstance(obj, dict) else enumerate(obj)))[:50]
             _entries = {}
             for _k, _v in _parts:
-                _ms = [n for n in ("predict", "transform", "encode", "__call__") if callable(getattr(_v, n, None))]
+                _ms = [n for n in ("predict", "transform", "encode", "__call__", "predict_proba") if callable(getattr(_v, n, None))]
                 if _ms:
                     _entries[_k if isinstance(_k, (str, int)) else str(_k)] = {"class": type(_v).__name__, "methods": _ms}
             raw_facts["container"] = {"type": type(obj).__name__, "entries": _entries, "size": len(obj)}

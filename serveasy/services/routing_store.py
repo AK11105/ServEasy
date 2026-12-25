@@ -40,7 +40,8 @@ def _locked(p: Path, timeout: float = 30.0):
         try:
             os.close(os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
             break
-        except FileExistsError:
+        except (FileExistsError, PermissionError) as busy:
+            # Windows reports a lock file that another process is deleting at that very moment as PermissionError.
             try:
                 if time.time() - lock.stat().st_mtime > 30:
                     lock.unlink(missing_ok=True)
@@ -48,12 +49,19 @@ def _locked(p: Path, timeout: float = 30.0):
             except OSError:
                 pass
             if time.time() > deadline:
+                if isinstance(busy, PermissionError) and not lock.exists():
+                    raise busy                       # not contention: the folder really is not writable
                 raise TimeoutError(f"could not lock {lock} within {timeout:.0f}s")
             time.sleep(0.03)
     try:
         yield
     finally:
-        lock.unlink(missing_ok=True)
+        for _ in range(20):
+            try:
+                lock.unlink(missing_ok=True)
+                break
+            except PermissionError:               # an antivirus scan or another process has it open for a moment
+                time.sleep(0.05)
 
 
 def _write_atomic(p: Path, data: dict) -> None:
