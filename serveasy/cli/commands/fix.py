@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import difflib
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -10,6 +11,7 @@ from rich.console import Console
 from rich.syntax import Syntax
 
 from serveasy.cli.core.agent import fix as llm_fix
+from serveasy.cli.core import repair
 from serveasy.cli.core.prompts import _is_interactive
 from serveasy.cli.core.validator import validate_pipeline
 
@@ -52,11 +54,39 @@ def run_fix(model_dir: str, sample_input: str | None = None, yes: bool = False, 
     console.print(f"  [red]Validation failed.[/red]")
     console.print(f"  [dim]{result.error}[/dim]")
 
+    for hint in repair.diagnose(result.error):
+        console.print(f"  [yellow]Hint:[/yellow] {hint}")
+
     current_source = original_source
     fixed_source: str | None = None
 
+    # Stage 1, no LLM: rebuild the code from what the artifact is, and keep the first candidate that passes.
+    try:
+        candidates, note = repair.candidates_for(model_dir)
+    except Exception as e:
+        candidates, note = [], f"could not inspect the artifact ({e})"
+    console.print(f"  [dim]{note}[/dim]")
     with tempfile.TemporaryDirectory() as tmp_dir:
-        for attempt in range(1, _MAX_RETRIES + 1):
+        for number, cand in enumerate(candidates, 1):
+            try:
+                trial = _splice_methods(current_source, cand.load_body, cand.predict_body)
+            except Exception:
+                continue
+            sub = Path(tmp_dir) / f"c{number}"
+            sub.mkdir()
+            with console.status(f"[cyan]Validating candidate {number}/{len(candidates)}...[/cyan]"):
+                tried = validate_pipeline(trial, _parse_sample_input(sample_input), sub)
+            if tried.success:
+                console.print(f"  [green]Candidate {number} validated (no LLM).[/green] Output: {tried.output}")
+                fixed_source = trial
+                break
+
+    llm_ready = bool(os.environ.get("GROQ_API_KEY"))
+    if fixed_source is None and not llm_ready:
+        console.print("  [dim]No candidate fits, and no GROQ_API_KEY is set for an LLM to try. Edit definition.py by hand using the hints above.[/dim]")
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        for attempt in (range(1, _MAX_RETRIES + 1) if fixed_source is None and llm_ready else ()):
             try:
                 with console.status(f"[cyan]Fix attempt {attempt}/{_MAX_RETRIES} — calling LLM...[/cyan]"):
                     code = llm_fix(current_source, result.error, sample_input=sample_input)

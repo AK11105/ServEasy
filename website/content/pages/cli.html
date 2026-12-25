@@ -9,16 +9,16 @@ desc: The serveasy command: deploy a model file, fix a generated definition, que
 <div class="tablewrap"><table>
 <thead><tr><th>Command</th><th>Use it to</th><th>Needs the LLM?</th></tr></thead>
 <tbody>
-<tr><td><code>serveasy deploy &lt;artifact&gt;</code></td><td>Turn a trained file into a served model</td><td>No. Only with <code>--ai</code>, for frameworks without a built-in template (<code>GROQ_API_KEY</code>)</td></tr>
+<tr><td><code>serveasy deploy &lt;artifact&gt;</code></td><td>Turn a trained file into a served model</td><td data-claim="cli.nollm">No. It reads the artifact, tries built-in templates and a short list of validated candidates, and uses the LLM only if you pass <code>--ai</code> (<code>GROQ_API_KEY</code>)</td></tr>
 <tr data-claim="cli.serve"><td><code>serveasy serve</code></td><td>Start the API server</td><td>No</td></tr>
-<tr><td><code>serveasy fix &lt;model-dir&gt;</code></td><td>Repair a definition that <code>deploy</code> generated</td><td>Yes (<code>GROQ_API_KEY</code>)</td></tr>
+<tr><td><code>serveasy fix &lt;model-dir&gt;</code></td><td>Repair a definition that <code>deploy</code> generated</td><td data-claim="cli.repair">No. It diagnoses the error and rebuilds candidates from the artifact; an LLM is the last resort, and only if <code>GROQ_API_KEY</code> is set</td></tr>
 <tr><td><code>serveasy logs</code></td><td>Query the structured event log</td><td>No</td></tr>
 <tr><td><code>serveasy init</code></td><td>Write a <code>deploy.yaml</code> for an artifact</td><td>No</td></tr>
 <tr><td><code>serveasy package</code> / <code>export</code></td><td>Make a portable package; write docker, modal, bentoml, ray, replicate or sagemaker files</td><td>No</td></tr>
 <tr><td><code>serveasy snippets</code> / <code>benchmark</code></td><td>Print client code for a model; measure its latency</td><td>No</td></tr>
 <tr><td><code>serveasy recommend</code> / <code>expose</code></td><td>Rank deployment targets and score readiness; open a public tunnel</td><td>No</td></tr>
 </tbody></table></div>
-<p data-claim="cli.llm">When the LLM is used (<code>deploy --ai</code> and <code>fix</code>) the CLI talks to <a href="https://groq.com">Groq</a> only. The default model is <code>llama-3.3-70b-versatile</code>; change it with <code>SERVEASY_LLM_MODEL</code>. Artifact metadata and your sample input are sent there. Nothing is sent without <code>--ai</code>.</p>
+<p data-claim="cli.llm">When the LLM is used (<code>deploy --ai</code>, and <code>fix</code> after its own repair has failed) the CLI talks to <a href="https://groq.com">Groq</a> only. The default model is <code>llama-3.3-70b-versatile</code>; change it with <code>SERVEASY_LLM_MODEL</code>. Artifact metadata and your sample input are sent there. Nothing is sent without <code>--ai</code>.</p>
 
 <h2 id="what-deploy-does">What <code>deploy</code> does</h2>
 <p>Click through the whole run, or press play.</p>

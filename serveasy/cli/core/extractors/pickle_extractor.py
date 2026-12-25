@@ -1,6 +1,8 @@
 """PickleExtractor — handles .pkl, .pickle, .joblib serialized objects."""
 from __future__ import annotations
 
+import sys
+
 from .base import BaseExtractor
 
 
@@ -35,12 +37,25 @@ class PickleExtractor(BaseExtractor):
         raw_facts["has_predict"] = hasattr(obj, "predict")
         raw_facts["has_predict_proba"] = hasattr(obj, "predict_proba")
         raw_facts["has_steps"] = hasattr(obj, "steps")
+        raw_facts["methods"] = [n for n in ("predict", "transform", "encode", "__call__")
+                                if callable(getattr(obj, n, None))]
+        raw_facts["method_params"] = {}
+        for _m in raw_facts["methods"]:
+            try:
+                import inspect
+                _ps = [p.name for p in inspect.signature(getattr(obj, _m)).parameters.values()
+                       if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+                raw_facts["method_params"][_m] = _ps[:3]
+            except Exception:
+                pass
 
         # Framework detection
         framework = "generic"
         module = raw_facts["module"]
 
         try:
+            if "sentence_transformers" not in sys.modules:   # an object of this library has already imported it
+                raise ImportError
             from sentence_transformers import SentenceTransformer
             if isinstance(obj, SentenceTransformer):
                 framework = "sentence_transformers"
@@ -49,6 +64,8 @@ class PickleExtractor(BaseExtractor):
 
         if framework == "generic":
             try:
+                if "transformers" not in sys.modules:   # an object of this library has already imported it
+                    raise ImportError
                 from transformers import PreTrainedModel
                 if isinstance(obj, PreTrainedModel):
                     framework = "transformers"
@@ -57,6 +74,8 @@ class PickleExtractor(BaseExtractor):
 
         if framework == "generic":
             try:
+                if "torch" not in sys.modules:   # an object of this library has already imported it
+                    raise ImportError
                 import torch
                 if isinstance(obj, torch.nn.Module):
                     framework = "pytorch"
@@ -65,6 +84,8 @@ class PickleExtractor(BaseExtractor):
 
         if framework == "generic":
             try:
+                if "xgboost" not in sys.modules:   # an object of this library has already imported it
+                    raise ImportError
                 import xgboost as xgb
                 if isinstance(obj, (xgb.XGBModel, xgb.Booster)):
                     framework = "xgboost"
@@ -73,6 +94,8 @@ class PickleExtractor(BaseExtractor):
 
         if framework == "generic":
             try:
+                if "lightgbm" not in sys.modules:   # an object of this library has already imported it
+                    raise ImportError
                 import lightgbm as lgb
                 if isinstance(obj, (lgb.Booster, lgb.LGBMModel)):
                     framework = "lightgbm"
@@ -81,6 +104,8 @@ class PickleExtractor(BaseExtractor):
 
         if framework == "generic":
             try:
+                if "catboost" not in sys.modules:   # an object of this library has already imported it
+                    raise ImportError
                 from catboost import CatBoost
                 if isinstance(obj, CatBoost):
                     framework = "catboost"

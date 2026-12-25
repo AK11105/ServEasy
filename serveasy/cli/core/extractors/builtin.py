@@ -9,6 +9,7 @@ from .onnx_extractor import OnnxExtractor
 from .safetensors_extractor import SafetensorsExtractor
 from .directory_extractor import DirectoryExtractor
 from .generic_extractor import GenericExtractor
+from .native_extractor import NativeExtractor
 
 __all__ = [
     "PickleExtractor",
@@ -17,4 +18,5 @@ __all__ = [
     "SafetensorsExtractor",
     "DirectoryExtractor",
     "GenericExtractor",
+    "NativeExtractor",
 ]

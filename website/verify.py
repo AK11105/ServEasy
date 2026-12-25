@@ -445,7 +445,8 @@ def _():
 @claim("exec.gpu.label", "The gpu executor is a thread pool with a label; it does no device placement")
 def _():
     s = src("serveasy/execution/executor.py") if (REPO / "serveasy/execution/executor.py").exists() else ""
-    code = all_app_source()
+    # the CLI's advice text may mention GPUs; the serving code must not place anything on one
+    code = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in (REPO / "serveasy").rglob("*.py") if "cli" not in p.parts)
     assert "cuda" not in code.lower().replace("# ", ""), "unexpected GPU code"
     assert 'InferenceExecutor(device="gpu"' in src("serveasy/adapters/http/deps.py")
 
@@ -565,7 +566,8 @@ def _():
 # ------------------------------------------------------------ config / env
 APP_ENV = ["API_KEYS", "ENV", "DATABASE_URL", "REDIS_URL", "SQLITE_DB_PATH", "CPU_EXECUTOR_WORKERS", "GPU_EXECUTOR_WORKERS",
            "LOG_LEVEL", "LOG_ERROR_FILE", "LOG_DB_PATH", "LOG_RETENTION_DAYS", "OTEL_EXPORTER_OTLP_ENDPOINT",
-           "OTEL_SERVICE_NAME", "GROQ_API_KEY", "SERVEASY_LLM_MODEL", "MODELS_DIR", "ROUTING_FILE", "WORKER_METRICS_PORT"]
+           "OTEL_SERVICE_NAME", "GROQ_API_KEY", "SERVEASY_LLM_MODEL", "MODELS_DIR", "ROUTING_FILE", "WORKER_METRICS_PORT",
+           "SERVEASY_CACHE", "SERVEASY_INSPECT_TIMEOUT"]
 COMPOSE_ENV = ["POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "REDIS_PASSWORD", "API_MEMORY_LIMIT", "GRAFANA_PASSWORD"]
 
 
@@ -824,7 +826,29 @@ def _():
     assert not (d / "models").exists()
 
 
-@claim("cli.llm", "When the LLM is used (deploy --ai, fix), the CLI talks to Groq only (GROQ_API_KEY), default model llama-3.3-70b-versatile")
+@claim("cli.nollm", "deploy needs no LLM: it reads the artifact, tries built-in templates (including native xgboost, lightgbm, catboost and Keras files) and, for any other pickle, a short ordered list of candidate predict() bodies, keeping the first that passes validation against the sample input; the LLM runs only with --ai")
+def _():
+    d = src("serveasy/cli/commands/deploy.py")
+    assert "[] if ai else _ladder(" in d and "alternates.pop(0)" in d and "None if ai else deterministic_code" in d
+    t = src("serveasy/cli/core/templates.py")
+    assert "def ladder(" in t and "_SINGLE_ITEM_NAMES" in t and "_KERAS_LOAD" in t and "_XGB_NATIVE_LOAD" in t
+    from serveasy.cli.core.inspector import ArtifactMetadata
+    from serveasy.cli.core.templates import ladder
+    m = ArtifactMetadata(framework="generic", class_name="X", class_hierarchy=["X"], input_hint=None, output_hint=None, feature_count=None,
+                         class_labels=None, artifact_path="a.pkl", artifact_size_mb=0.0, raw_facts={"format": "pickle", "methods": ["__call__"]})
+    assert "self._model(x)" in ladder(m, "a.pkl")[0].predict_body       # a callable gets the single item, not a batch of one
+    assert 'SERVEASY_CACHE' in src("serveasy/cli/core/cache.py")
+
+
+@claim("cli.repair", "fix diagnoses the error from a fixed table of advice, rebuilds candidate code from the artifact recorded in metadata.json and keeps the first that validates; the LLM is the last resort and only runs when GROQ_API_KEY is set")
+def _():
+    from serveasy.cli.core import repair
+    assert any("scikit-learn" in h for h in repair.diagnose("No module named 'sklearn'"))
+    f = src("serveasy/cli/commands/fix.py")
+    assert "repair.candidates_for(model_dir)" in f and 'llm_ready = bool(os.environ.get("GROQ_API_KEY"))' in f
+
+
+@claim("cli.llm", "When the LLM is used (deploy --ai, fix after its own repair failed), the CLI talks to Groq only (GROQ_API_KEY), default model llama-3.3-70b-versatile")
 def _():
     s = all_app_source()
     assert "groq" in s.lower() and "GROQ_API_KEY" in s

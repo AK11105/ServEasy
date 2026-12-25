@@ -135,9 +135,22 @@ def _detect_format(p: str, ext: str) -> str:
         ".pt": "pytorch", ".pth": "pytorch",
         ".onnx": "onnx",
         ".safetensors": "safetensors",
+        ".ubj": "xgboost_native", ".cbm": "catboost_native",
+        ".keras": "keras", ".h5": "keras", ".hdf5": "keras",
     }}
     if ext in _EXT_MAP:
         return _EXT_MAP[ext]
+    # Text formats that share an extension with other files: look at the first bytes.
+    if ext in (".json", ".txt", ".model"):
+        try:
+            with open(p, "rb") as f:
+                head = f.read(4096)
+            if ext == ".json" and b'"learner"' in head:
+                return "xgboost_native"
+            if ext in (".txt", ".model") and head.lstrip().startswith(b"tree"):
+                return "lightgbm_native"
+        except Exception:
+            pass
     # magic-byte fallback
     try:
         with open(p, "rb") as f:
@@ -239,12 +252,25 @@ def _extract_pickle(p: str, raw: dict) -> None:
     raw["has_predict"] = hasattr(obj, "predict")
     raw["has_predict_proba"] = hasattr(obj, "predict_proba")
     raw["has_steps"] = hasattr(obj, "steps")
+    raw["methods"] = [n for n in ("predict", "transform", "encode", "__call__")
+                      if callable(getattr(obj, n, None))]
+    raw["method_params"] = {{}}
+    for _m in raw["methods"]:
+        try:
+            import inspect
+            _ps = [p.name for p in inspect.signature(getattr(obj, _m)).parameters.values()
+                   if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+            raw["method_params"][_m] = _ps[:3]
+        except Exception:
+            pass
 
     # ── framework detection ────────────────────────────────────────────────
     framework = "generic"
     module = raw["module"]
 
     try:
+        if "sentence_transformers" not in sys.modules:   # an object of this library has already imported it
+            raise ImportError
         from sentence_transformers import SentenceTransformer
         if isinstance(obj, SentenceTransformer):
             framework = "sentence_transformers"
@@ -253,6 +279,8 @@ def _extract_pickle(p: str, raw: dict) -> None:
 
     if framework == "generic":
         try:
+            if "transformers" not in sys.modules:   # an object of this library has already imported it
+                raise ImportError
             from transformers import PreTrainedModel
             if isinstance(obj, PreTrainedModel):
                 framework = "transformers"
@@ -261,6 +289,8 @@ def _extract_pickle(p: str, raw: dict) -> None:
 
     if framework == "generic":
         try:
+            if "torch" not in sys.modules:   # an object of this library has already imported it
+                raise ImportError
             import torch
             if isinstance(obj, torch.nn.Module):
                 framework = "pytorch"
@@ -269,6 +299,8 @@ def _extract_pickle(p: str, raw: dict) -> None:
 
     if framework == "generic":
         try:
+            if "xgboost" not in sys.modules:   # an object of this library has already imported it
+                raise ImportError
             import xgboost as xgb
             if isinstance(obj, (xgb.XGBModel, xgb.Booster)):
                 framework = "xgboost"
@@ -277,6 +309,8 @@ def _extract_pickle(p: str, raw: dict) -> None:
 
     if framework == "generic":
         try:
+            if "lightgbm" not in sys.modules:   # an object of this library has already imported it
+                raise ImportError
             import lightgbm as lgb
             if isinstance(obj, (lgb.Booster, lgb.LGBMModel)):
                 framework = "lightgbm"
@@ -285,6 +319,8 @@ def _extract_pickle(p: str, raw: dict) -> None:
 
     if framework == "generic":
         try:
+            if "catboost" not in sys.modules:   # an object of this library has already imported it
+                raise ImportError
             from catboost import CatBoost
             if isinstance(obj, CatBoost):
                 framework = "catboost"
@@ -535,8 +571,10 @@ def _compute_safety(r: dict) -> dict:
     elif fmt == "pytorch":
         # weights_only=True is safe
         return {{"deserialization_risk": "low", "execution_risk": "low"}}
-    elif fmt in ("onnx", "safetensors"):
+    elif fmt in ("onnx", "safetensors", "xgboost_native", "lightgbm_native", "catboost_native"):
         return {{"deserialization_risk": "none", "execution_risk": "none"}}
+    elif fmt == "keras":
+        return {{"deserialization_risk": "low", "execution_risk": "low"}}
     elif fmt == "directory":
         return {{"deserialization_risk": "none", "execution_risk": "low"}}
     else:
@@ -572,6 +610,9 @@ elif framework == "pytorch":
 elif framework == "transformers":
     input_hint = "dict with input_ids, attention_mask (tokenized)"
     output_hint = "ModelOutput (logits or last_hidden_state)"
+elif framework == "tensorflow":
+    input_hint = "numpy array matching the model input shape"
+    output_hint = "numpy array of predictions"
 elif framework in ("xgboost", "lightgbm", "catboost"):
     input_hint = "numpy array or pandas DataFrame"
     output_hint = "numpy array of predictions"
@@ -675,7 +716,7 @@ def inspect_artifact(
             [sys.executable, "-c", script],
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=int(os.environ.get("SERVEASY_INSPECT_TIMEOUT", "180")),
         )
         if result.returncode != 0:
             raise ValueError(f"Inspection failed:\n{result.stderr.strip()}")

@@ -8,10 +8,15 @@ from dataclasses import dataclass
 
 from serveasy.cli.core.inspector import ArtifactMetadata
 
-try:
-    from groq import Groq
-except ImportError:
-    Groq = None  # type: ignore[assignment,misc]
+def _lazy_groq(*args, **kwargs):
+    """The groq client, imported on first use: a deploy that never calls an LLM never pays for it."""
+    from groq import Groq as _Groq
+    return _Groq(*args, **kwargs)
+
+
+import importlib.util as _ilu
+
+Groq = _lazy_groq if _ilu.find_spec("groq") is not None else None  # type: ignore[assignment]
 
 _DEFAULT_MODEL = "llama-3.3-70b-versatile"
 

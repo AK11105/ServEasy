@@ -16,6 +16,7 @@ from .builtin import (
     SafetensorsExtractor,
     DirectoryExtractor,
     GenericExtractor,
+    NativeExtractor,
 )
 
 
@@ -31,6 +32,7 @@ def default_registry() -> ExtractorRegistry:
     reg.register(OnnxExtractor())
     reg.register(SafetensorsExtractor())
     reg.register(DirectoryExtractor())
+    reg.register(NativeExtractor())
     reg.register(GenericExtractor())
     return reg
 
@@ -45,4 +47,5 @@ __all__ = [
     "SafetensorsExtractor",
     "DirectoryExtractor",
     "GenericExtractor",
+    "NativeExtractor",
 ]

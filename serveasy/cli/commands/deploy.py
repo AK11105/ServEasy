@@ -18,7 +18,7 @@ from serveasy.cli.core.interpreter import _DEFAULT_MODEL as _INTERPRETER_DEFAULT
 from serveasy.cli.core.interpreter import apply_interpretation, interpret
 from serveasy.cli.core.prompts import DeployAnswers, _is_interactive, collect_answers
 from serveasy.cli.core.spec_builder import build_deployment_spec
-from serveasy.cli.core.templates import deterministic_code, suggest_sample_input
+from serveasy.cli.core.templates import deterministic_code, ladder as _ladder, suggest_sample_input
 from serveasy.cli.core.validator import ValidationResult, build_definition_source, validate_pipeline
 from serveasy.config.paths import models_dir
 from serveasy.core import context
@@ -185,10 +185,13 @@ def _run_validation_loop(
     code: GeneratedCode,
     deployment_id: str | None = None,
     allow_llm_fix: bool = True,
+    alternates: list[GeneratedCode] | None = None,
 ) -> GeneratedCode | None:
     logger.info(event="ValidationStarted", component=_COMPONENT, deployment_id=deployment_id)
+    alternates = list(alternates or [])
+    attempts = _MAX_RETRIES + len(alternates)
     with tempfile.TemporaryDirectory() as tmp_root:
-        for attempt in range(1, _MAX_RETRIES + 1):
+        for attempt in range(1, attempts + 1):
             tmp_dir = Path(tmp_root) / str(attempt)
             tmp_dir.mkdir()
 
@@ -219,6 +222,11 @@ def _run_validation_loop(
                 event="ValidationFailed", component=_COMPONENT, deployment_id=deployment_id,
                 error=result.error, error_type=result.error_type,
             )
+
+            if alternates:
+                code = alternates.pop(0)
+                console.print("  [dim]Trying the next candidate...[/dim]")
+                continue
 
             if allow_llm_fix and attempt < _MAX_RETRIES:
                 try:
@@ -399,6 +407,11 @@ def run_deploy(
     codegen_start = time.time()
     code: GeneratedCode | None = None if ai else deterministic_code(meta, artifact_abs)
     used_llm = False
+    # Candidates tried, in order, if the first one fails validation. Still no LLM.
+    alternates: list[GeneratedCode] = [] if ai else _ladder(meta, artifact_abs, exclude=code)
+    searched = False
+    if code is None and alternates:
+        code, alternates, searched = alternates[0], alternates[1:], True
 
     if answers.sample_input is None:
         suggestion = suggest_sample_input(meta)
@@ -476,6 +489,11 @@ def run_deploy(
                 stage="codegen", error=str(e), error_type=type(e).__name__,
             )
             sys.exit(1)
+    elif searched:
+        console.print(
+            f"  [green]No built-in template for {meta.class_name}.[/green] Trying a short list of candidate "
+            "predict() bodies against your sample input (no LLM); the first that passes is kept."
+        )
     else:
         console.print(f"  [green]Generated from a built-in {meta.framework} template (no LLM).[/green]")
     logger.info(
@@ -486,7 +504,9 @@ def run_deploy(
     console.print("\n[bold]Generated code:[/bold]")
     console.print(code.raw, markup=False, highlight=False)
 
-    passing_code = _run_validation_loop(meta, answers, artifact_abs, code, deployment_id, allow_llm_fix=used_llm)
+    passing_code = _run_validation_loop(
+        meta, answers, artifact_abs, code, deployment_id, allow_llm_fix=used_llm, alternates=alternates,
+    )
 
     if passing_code is None:
         console.print(
