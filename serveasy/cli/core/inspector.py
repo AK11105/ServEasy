@@ -107,6 +107,7 @@ import json, os, sys, struct
 path = {path!r}
 framework_hint = {framework_hint!r}
 allow_load = {allow_load!r}
+allow_dangerous = {allow_dangerous!r}
 
 # ── Layer 0: filesystem facts (always succeeds) ────────────────────────────
 raw = dict(
@@ -168,14 +169,40 @@ except Exception as e:
 _UNSAFE_FORMATS = ("pickle", "joblib", "unknown")
 _SIZE_LIMIT_MB = 100.0
 
+# Read the pickle's imports without running any of it (see serveasy/cli/core/pickle_scan.py).
+_scan = None
+if fmt in _UNSAFE_FORMATS and not raw["is_directory"]:
+    try:
+        from serveasy.cli.core import pickle_scan as _ps
+        _scan = _ps.scan_file(path)
+        raw["scan"] = {{k: _scan[k] for k in ("verdict", "container", "root", "error", "dangerous", "unknown")}}
+        raw["scan"]["globals"] = _scan["globals"][:60]
+    except Exception as e:
+        raw["errors"].append({{"layer": "scan", "error": str(e)}})
+_verdict = _scan["verdict"] if _scan else "unreadable"
+
 _deserialization_skipped = False
-if fmt in _UNSAFE_FORMATS and not allow_load:
+if fmt in _UNSAFE_FORMATS and _verdict == "dangerous" and not allow_dangerous:
     _deserialization_skipped = True
     raw["deserialization_skipped"] = True
-    raw["inspection_mode"] = "metadata_only"
+    raw["blocked"] = "dangerous"
+    raw["inspection_mode"] = "static"
     raw["errors"].append({{
         "layer": "structural",
-        "error": "pickle deserialization skipped \u2014 use --allow-load to permit",
+        "error": "pickle imports " + ", ".join(_scan["dangerous"][:5]) + " - refusing to load it",
+    }})
+elif fmt in _UNSAFE_FORMATS and _verdict == "known" and raw["artifact_size_mb"] <= _SIZE_LIMIT_MB:
+    # Everything it imports is a known ML library class: load without asking.
+    raw["inspection_mode"] = "loaded"
+    raw["deserialization_skipped"] = False
+    raw["auto_allowed"] = True
+elif fmt in _UNSAFE_FORMATS and not allow_load:
+    _deserialization_skipped = True
+    raw["deserialization_skipped"] = True
+    raw["inspection_mode"] = "static" if _scan and _scan["facts"] else "metadata_only"
+    raw["errors"].append({{
+        "layer": "structural",
+        "error": "pickle deserialization skipped - use --allow-load to permit",
     }})
 elif fmt in _UNSAFE_FORMATS and raw["artifact_size_mb"] > _SIZE_LIMIT_MB:
     _deserialization_skipped = True
@@ -472,8 +499,16 @@ if not _deserialization_skipped:
                 raw["errors"].append({{"layer": "extraction", "error": str(e)}})
                 raw["framework"] = "unknown"
 else:
-    # Deserialization skipped — set framework to unknown
+    # Deserialization skipped: report what the static scan could read (nothing was executed).
     raw["framework"] = raw.get("framework", "unknown")
+    if _scan and _scan["facts"]:
+        _f = _scan["facts"]
+        raw["framework"] = _ps.framework_of(_scan)
+        for _k in ("class_name", "module", "pipeline_steps", "n_features_in", "classes", "feature_names",
+                   "component_classes"):
+            if _k in _f:
+                raw[_k] = _f[_k]
+        raw["has_steps"] = "pipeline_steps" in _f
 
 # ── Confidence ─────────────────────────────────────────────────────────────
 def _confidence(r: dict) -> str:
@@ -565,8 +600,9 @@ if "inputs" in raw:
 if "outputs" in raw:
     extra["onnx_outputs"] = raw["outputs"]
 
-if raw.get("errors"):
-    extra["inspection_warning"] = "; ".join(e["error"] for e in raw["errors"])
+_problems = [e for e in raw.get("errors", []) if e.get("layer") != "structural"]
+if _problems:
+    extra["inspection_warning"] = "; ".join(e["error"] for e in _problems)
 
 print(json.dumps(dict(
     framework=framework,
@@ -608,7 +644,9 @@ class ArtifactMetadata:
     load_format: FieldValue | None = None
 
 
-def inspect_artifact(path: str, *, framework_hint: str | None = None, allow_load: bool = True) -> ArtifactMetadata:
+def inspect_artifact(
+    path: str, *, framework_hint: str | None = None, allow_load: bool = True, allow_dangerous: bool = False,
+) -> ArtifactMetadata:
     """Inspect a model artifact in an isolated subprocess and return structured metadata.
 
     Args:
@@ -618,12 +656,16 @@ def inspect_artifact(path: str, *, framework_hint: str | None = None, allow_load
         allow_load: If False, pickle/joblib deserialization is skipped (safety gate).
             Only Layer 0 (filesystem) and Layer 1 (format detection) run for pickle
             artifacts. Non-pickle formats are not affected.
+        allow_dangerous: Load a pickle even when its imports include system or process calls
+            (os, subprocess, eval, ...). Off by default; --allow-load does not imply it.
     """
     abs_path = os.path.abspath(path)
     if not os.path.exists(abs_path):
         raise FileNotFoundError(f"Artifact not found: {abs_path}")
 
-    script = _INSPECT_SCRIPT.format(path=abs_path, framework_hint=framework_hint, allow_load=allow_load)
+    script = _INSPECT_SCRIPT.format(
+        path=abs_path, framework_hint=framework_hint, allow_load=allow_load, allow_dangerous=allow_dangerous,
+    )
     result = subprocess.run(
         [sys.executable, "-c", script],
         capture_output=True,
@@ -703,6 +745,12 @@ def inspect_artifact(path: str, *, framework_hint: str | None = None, allow_load
         inspection_errors=data.get("inspection_errors", []),
         load_format=load_format_fv,
     )
+
+    from serveasy.cli.core.components import summarise
+    try:
+        meta.raw_facts["components"] = summarise({**meta.raw_facts, "framework": str(framework_val)})
+    except Exception:
+        meta.raw_facts["components"] = {"level": "unknown", "components": [], "warnings": []}
 
     if "inspection_warning" in meta.extra:
         import warnings

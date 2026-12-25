@@ -135,6 +135,16 @@ def _write_routing(routing_path: Path | None, name: str, version: str, strategy:
     return routing_store.upsert(name, entry)
 
 
+def _copy_artifact(src: str, dest: Path) -> None:
+    """Copy a file, or a whole model directory (Hugging Face / sentence-transformers folders)."""
+    if Path(src).is_dir():
+        if dest.exists():
+            shutil.rmtree(dest)
+        shutil.copytree(src, dest)
+    else:
+        shutil.copy2(src, dest)
+
+
 def write_deployment(
     meta: ArtifactMetadata,
     answers: DeployAnswers,
@@ -145,6 +155,7 @@ def write_deployment(
     models_root: str | None = None,
     routing_path: Path | None = None,
     generated_by: str = "template",
+    validated: bool = True,
 ) -> None:
     """
     Write all deployment files:
@@ -160,7 +171,7 @@ def write_deployment(
     # Copy artifact
     artifact_filename = Path(artifact_path).name
     dest_artifact = dest_dir / artifact_filename
-    shutil.copy2(artifact_path, dest_artifact)
+    _copy_artifact(artifact_path, dest_artifact)
 
     artifact_dest = str(dest_artifact)
     abs_path = str(Path(artifact_path).resolve())
@@ -180,7 +191,7 @@ def write_deployment(
 
     definition_path = dest_dir / "definition.py"
     definition_path.write_text(source, encoding="utf-8")
-    deploy_metadata.write(dest_dir, deploy_metadata.build(meta, answers, dest_artifact, generated_by))
+    deploy_metadata.write(dest_dir, deploy_metadata.build(meta, answers, dest_artifact, generated_by, validated))
 
     routing_target = _write_routing(routing_path, answers.name, answers.version, answers.routing)
 
@@ -254,7 +265,7 @@ def write_scaffold(
 
     artifact_filename = Path(artifact_path).name
     dest_artifact = dest_dir / artifact_filename
-    shutil.copy2(artifact_path, dest_artifact)
+    _copy_artifact(artifact_path, dest_artifact)
 
     _unk = "unknown"
     source = _SCAFFOLD_TEMPLATE.format(

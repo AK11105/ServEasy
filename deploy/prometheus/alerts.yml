@@ -1,0 +1,71 @@
+# Alert rules for ServEasy. Loaded by deploy/prometheus/prometheus.yml.
+# Every metric used here is defined in serveasy/core/metrics.py (a test checks that).
+groups:
+  - name: serveasy-availability
+    rules:
+      - alert: ServEasyDown
+        expr: up{job="serveasy"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "The ServEasy API is not answering scrapes"
+          description: "Prometheus could not scrape {{ $labels.instance }} for 2 minutes."
+      - alert: ServEasyWorkerDown
+        expr: up{job="serveasy-worker"} == 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "The async worker is not answering scrapes"
+          description: "Async jobs will queue up until the worker is back."
+
+  - name: serveasy-inference
+    rules:
+      - alert: HighInferenceErrorRate
+        expr: |
+          sum by (model, version) (rate(inference_errors_total[5m]))
+            / clamp_min(sum by (model, version) (rate(inference_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 5% of {{ $labels.model }}:{{ $labels.version }} requests are failing"
+          description: "Check `serveasy logs --event PredictionFailed --since 15m`."
+      - alert: HighInferenceLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, model, version) (rate(inference_latency_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 latency of {{ $labels.model }}:{{ $labels.version }} is over 1 second"
+          description: "Look at executor_inflight and the model's size; consider another device or target."
+      - alert: InferenceTimeouts
+        expr: increase(executor_timeouts_total[10m]) > 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "Inference calls on the {{ $labels.device }} executor timed out"
+          description: "Clients got HTTP 504. The timed-out call may still be running in its thread."
+      - alert: ExecutorSaturated
+        expr: executor_inflight > 6
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "The {{ $labels.device }} executor has been busy for 10 minutes"
+          description: "All worker threads are in use; raise CPU_EXECUTOR_WORKERS or add replicas."
+
+  - name: serveasy-jobs
+    rules:
+      - alert: JobQueueBacklog
+        expr: sum by (model, version) (job_queue_depth) > 100
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.model }}:{{ $labels.version }} has more than 100 jobs waiting"
+          description: "Is the worker running? `docker compose ps worker` or check ServEasyWorkerDown."
+      - alert: JobsFailing
+        expr: delta(jobs_by_status{status="failed"}[15m]) > 5
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 5 new failed jobs for {{ $labels.model }}:{{ $labels.version }} in 15 minutes"
+          description: "Read the reasons with `serveasy logs --event AsyncJobFailed --since 30m`."

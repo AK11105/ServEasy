@@ -1,0 +1,53 @@
+// Grafana Alloy: ship the containers' structured JSON logs to Loki.
+// ServEasy logs one JSON object per line (see serveasy/core/logging.py); the stages below
+// turn its fields into labels so you can query {event="PredictionFailed"} in Grafana.
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "serveasy" {
+  targets = discovery.docker.containers.targets
+
+  // Only this compose project's api and worker containers.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "api|worker"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "serveasy" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.serveasy.output
+  forward_to = [loki.process.serveasy.receiver]
+}
+
+loki.process "serveasy" {
+  stage.json {
+    expressions = {
+      level     = "level",
+      event     = "event",
+      component = "component",
+      model_id  = "model_id",
+    }
+  }
+  stage.labels {
+    values = {
+      level     = "",
+      event     = "",
+      component = "",
+    }
+  }
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

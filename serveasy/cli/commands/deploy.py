@@ -32,6 +32,9 @@ _PICKLE_WARNING = (
     "[yellow]Warning:[/yellow] loading a pickle file executes arbitrary Python code.\n"
     "  Only load artifacts from sources you trust."
 )
+_KNOWN_NOTE = (
+    "  [dim]The file imports only known ML libraries ({libs}); loading it.[/dim]"
+)
 
 _MAX_RETRIES = 3
 
@@ -55,7 +58,16 @@ def _print_metadata(meta: ArtifactMetadata) -> None:
     if meta.class_labels is not None:
         table.add_row("Classes", str(meta.class_labels))
     table.add_row("Size", f"{meta.artifact_size_mb} MB")
+    comp = meta.raw_facts.get("components") or {}
+    if comp.get("level") and comp["level"] != "unknown":
+        names = ", ".join(c["class"] for c in comp.get("components", [])) or "none"
+        table.add_row("Preprocessing", f"{comp['level']} ({names})")
+    scan = meta.raw_facts.get("scan")
+    if scan and scan.get("verdict") not in (None, "unreadable"):
+        table.add_row("Imports", scan["verdict"])
     console.print(table)
+    for w in comp.get("warnings", []):
+        console.print(f"  [yellow]Note:[/yellow] {w}")
 
 
 def print_preview(answers: DeployAnswers, artifact_path: str, dry_run: bool = False) -> None:
@@ -73,6 +85,97 @@ def print_preview(answers: DeployAnswers, artifact_path: str, dry_run: bool = Fa
     table.add_row("Device", answers.device)
     table.add_row("Routing", answers.routing)
     console.print(table)
+
+
+def _print_endpoints(mode: str) -> None:
+    from serveasy.cli.commands.expose import describe_modes
+    where = describe_modes()
+    if mode in (None, "local"):
+        console.print(f"[green]✓ Endpoint:[/green]    http://localhost:8000/predict")
+        console.print(f"[green]✓ Playground:[/green]  http://localhost:8000/playground")
+        console.print(f"[green]✓ OpenAPI:[/green]     http://localhost:8000/docs")
+        return
+    console.print(f"[green]✓ Mode {mode}:[/green]    {where[mode]}")
+    if mode == "lan":
+        console.print("  Anyone on your network can reach it. Set real API keys first (the defaults are public).")
+    else:
+        console.print("  [yellow]Nothing was exposed.[/yellow] The command above opens a tunnel after you confirm it.")
+
+
+def _handle_target(target: str, answers, *, yes: bool, is_tty: bool) -> None:
+    """Prepare the deployed model for another platform. Automated targets only run after a confirmation."""
+    from serveasy.targets import build_package, get_adapter
+    from serveasy.targets.base import AUTOMATED
+    try:
+        adapter = get_adapter(target)
+        pkg = build_package(answers.name, answers.version, out_dir="dist", make_zip=False)
+    except (ValueError, FileNotFoundError) as e:
+        console.print(f"[red]Target error:[/red] {e}")
+        sys.exit(1)
+
+    run_it = False
+    if adapter.level == AUTOMATED:
+        preview = adapter.deploy(pkg, pkg.root, dry_run=True)
+        console.print(f"\n[bold]{adapter.name}[/bold] would run:")
+        for s in preview.steps:
+            console.print(f"  {s}", markup=False)
+        if yes:
+            run_it = True
+        elif is_tty:
+            run_it = input(f"? Run these now? (y/N) > ").strip().lower() in ("y", "yes")
+        else:
+            console.print("  (Not run: pass --yes to run it non-interactively.)")
+    result = adapter.deploy(pkg, pkg.root, dry_run=not run_it)
+    console.print(f"\n{result.message}")
+    for f in result.files:
+        console.print(f"  wrote {f}", markup=False)
+    if not (adapter.level == AUTOMATED and run_it):
+        for s in result.steps:
+            console.print(f"  {s}", markup=False)
+    if result.url:
+        console.print(f"  url: {result.url}")
+    if not result.ok:
+        sys.exit(1)
+
+
+def _explain(meta, answers, *, ai: bool, artifact_abs: str) -> None:
+    """Say what was found and what is about to happen, and why. Prints only; changes nothing."""
+    from serveasy import recommend as rec
+    from serveasy.cli.core import routing_note
+    raw = meta.raw_facts
+    lines: list[str] = []
+    lines.append(f"What it is: a {meta.framework} artifact ({meta.class_name}), {meta.artifact_size_mb} MB.")
+    scan = raw.get("scan")
+    if scan:
+        lines.append(f"What it imports: {scan.get('verdict')} ({len(scan.get('globals', []))} names read without running anything).")
+    if raw.get("auto_allowed"):
+        lines.append("Loading: allowed without asking, because it imports only known ML libraries.")
+    elif raw.get("deserialization_skipped"):
+        lines.append("Loading: skipped. Facts come from the static scan, so the result will not be validated.")
+    else:
+        lines.append("Loading: you allowed it (--allow-load or --yes).")
+    comp = raw.get("components") or {}
+    if comp.get("level"):
+        lines.append(f"Preprocessing: {comp['level']}" + (f" ({', '.join(c['class'] for c in comp['components'])})" if comp.get("components") else "") + ".")
+    for w in comp.get("warnings", []):
+        lines.append(f"  note: {w}")
+
+    from serveasy.cli.core.templates import deterministic_code
+    if ai:
+        how = "an LLM writes load() and predict() (--ai), then the result is validated"
+    elif deterministic_code(meta, artifact_abs) is not None:
+        how = f"the built-in {meta.framework} template writes load() and predict(); no LLM, no network"
+    else:
+        how = f"there is no template for {meta.framework}, so a scaffold is written for you to finish (or re-run with --ai)"
+    lines.append(f"Code: {how}.")
+    lines.append(f"Device: {answers.device}.  Routing: {routing_note.describe(answers.name, answers.version, answers.routing)}")
+    record = rec.record_from_metadata(meta)
+    ready = rec.readiness(record)
+    lines.append(f"Readiness before validation: {ready['score']}/100 ({ready['level']}).")
+    console.print("\n[bold]Explain[/bold]")
+    for l in lines:
+        console.print(f"  {l}", markup=False)
+    console.print()
 
 
 def _run_validation_loop(
@@ -141,6 +244,10 @@ def run_deploy(
     allow_load: bool = False,
     yes: bool = False,
     ai: bool = False,
+    allow_dangerous: bool = False,
+    explain: bool = False,
+    target: str | None = None,
+    mode: str = "local",
 ) -> None:
     # Single one-shot CLI invocation per process — no reset needed.
     deployment_id = str(uuid.uuid4())
@@ -151,41 +258,72 @@ def run_deploy(
         artifact_path=artifact_path, device=device, routing=routing,
     )
 
-    console.print(_PICKLE_WARNING)
-
     is_tty = _is_interactive()
     if yes:
-        # --yes implies allow_load and skips the deserialization prompt
+        # --yes implies allow_load. A pickle that imports system calls is still refused.
         allow_load = True
-    elif is_tty and not allow_load:
-        try:
-            answer = input("   Continue with deserialization? (Y/n) > ").strip().lower()
-        except EOFError:
-            answer = ""
-        if answer in ("", "y", "yes"):
-            allow_load = True
-        else:
-            console.print("  [dim](Proceeding without deserialization — metadata only.)[/dim]")
-    elif not is_tty and not allow_load:
-        console.print("  (Non-interactive mode without --allow-load — pickle deserialization skipped.)")
 
-    with console.status("[cyan]Inspecting artifact...[/cyan]"):
-        try:
-            meta = inspect_artifact(artifact_path, framework_hint=framework, allow_load=allow_load)
-        except FileNotFoundError as e:
-            console.print(f"[red]Error:[/red] Artifact not found: {artifact_path}")
-            logger.error(
-                event="DeploymentFailed", component=_COMPONENT, deployment_id=deployment_id,
-                stage="inspection", error=str(e), error_type=type(e).__name__,
-            )
-            sys.exit(1)
-        except ValueError as e:
-            console.print(f"[red]Error:[/red] Inspection failed: {e}")
-            logger.error(
-                event="DeploymentFailed", component=_COMPONENT, deployment_id=deployment_id,
-                stage="inspection", error=str(e), error_type=type(e).__name__,
-            )
-            sys.exit(1)
+    def _inspect(load: bool) -> ArtifactMetadata:
+        with console.status("[cyan]Inspecting artifact...[/cyan]"):
+            try:
+                return inspect_artifact(
+                    artifact_path, framework_hint=framework, allow_load=load, allow_dangerous=allow_dangerous,
+                )
+            except FileNotFoundError as e:
+                console.print(f"[red]Error:[/red] Artifact not found: {artifact_path}")
+                logger.error(
+                    event="DeploymentFailed", component=_COMPONENT, deployment_id=deployment_id,
+                    stage="inspection", error=str(e), error_type=type(e).__name__,
+                )
+                sys.exit(1)
+            except ValueError as e:
+                console.print(f"[red]Error:[/red] Inspection failed: {e}")
+                logger.error(
+                    event="DeploymentFailed", component=_COMPONENT, deployment_id=deployment_id,
+                    stage="inspection", error=str(e), error_type=type(e).__name__,
+                )
+                sys.exit(1)
+
+    meta = _inspect(allow_load)
+    scan = meta.raw_facts.get("scan") or {}
+
+    if meta.raw_facts.get("blocked") == "dangerous":
+        console.print(
+            "[red]Refusing to load this file.[/red] It imports calls that act on the machine, "
+            "which a model file never needs:"
+        )
+        for g in scan.get("dangerous", [])[:8]:
+            console.print(f"    {g}")
+        console.print("  If you wrote this file and know why, re-run with [bold]--allow-dangerous[/bold].")
+        logger.error(
+            event="DeploymentFailed", component=_COMPONENT, deployment_id=deployment_id,
+            stage="inspection", error="dangerous imports", error_type="DangerousPickle",
+        )
+        sys.exit(1)
+
+    if meta.raw_facts.get("auto_allowed"):
+        libs = sorted({g.split(".")[0] for g in scan.get("globals", []) if not g.startswith(("builtins", "copyreg", "collections", "_codecs"))})
+        console.print(_KNOWN_NOTE.format(libs=", ".join(libs[:6]) or "known libraries"))
+    elif scan.get("verdict") == "unknown" or (scan.get("verdict") == "unreadable" and meta.raw_facts.get("format") in ("pickle", "joblib", "unknown")):
+        console.print(_PICKLE_WARNING)
+        if scan.get("unknown"):
+            console.print("  It imports, besides the known libraries:")
+            for g in scan["unknown"][:6]:
+                console.print(f"    {g}")
+
+    if meta.raw_facts.get("deserialization_skipped") and not allow_load:
+        if is_tty:
+            try:
+                answer = input("   Load it to inspect and validate? (y/N) > ").strip().lower()
+            except EOFError:
+                answer = ""
+            if answer in ("y", "yes"):
+                allow_load = True
+                meta = _inspect(True)
+            else:
+                console.print("  [dim](Not loading it. Using what the static scan could read.)[/dim]")
+        else:
+            console.print("  (Non-interactive mode without --allow-load: not loading it. Using what the static scan could read.)")
 
     logger.info(
         event="ArtifactInspectionCompleted", component=_COMPONENT, deployment_id=deployment_id,
@@ -217,6 +355,9 @@ def run_deploy(
         model_name=answers.name, version=answers.version,
     )
 
+    if explain:
+        _explain(meta, answers, ai=ai, artifact_abs=str(Path(artifact_path).resolve()))
+
     print_preview(answers, artifact_path, dry_run=dry_run)
 
     if dry_run:
@@ -230,11 +371,26 @@ def run_deploy(
     # Without deserialization the artifact is never loaded, so nothing can be generated
     # from facts or validated. Write the scaffold instead of loading it behind the user's back.
     if meta.raw_facts.get("deserialization_skipped"):
+        static_code = None if ai else deterministic_code(meta, artifact_abs)
+        if static_code is None:
+            console.print(
+                "\n[yellow]The artifact was not loaded, and the static scan could not tell enough to write "
+                "its code.[/yellow]\n  Re-run with [bold]--allow-load[/bold] to deploy it. Writing a scaffold instead."
+            )
+            write_scaffold(meta, answers, artifact_path)
+            return
         console.print(
-            "\n[yellow]The artifact was not deserialized, so no code can be generated or validated.[/yellow]\n"
-            "  Re-run with [bold]--allow-load[/bold] to deploy it. Writing a scaffold instead."
+            f"\n[yellow]Not loaded, so not validated.[/yellow] The code comes from the {meta.framework} template "
+            "and what the static scan read; the server loads the file on its first request."
         )
-        write_scaffold(meta, answers, artifact_path)
+        console.print("\n[bold]Generated code:[/bold]")
+        console.print(static_code.raw, markup=False, highlight=False)
+        from serveasy.cli.core.writer import write_deployment as _write_unvalidated
+        _write_unvalidated(
+            meta, answers, artifact_path,
+            load_body=static_code.load_body, predict_body=static_code.predict_body,
+            generated_by="template", validated=False,
+        )
         return
 
     # --- Stage 2: code generation ---
@@ -362,6 +518,7 @@ def run_deploy(
             load_body=passing_code.load_body,
             predict_body=passing_code.predict_body,
             generated_by="llm" if used_llm else "template",
+            validated=True,
         )
     except Exception as e:
         console.print(f"[red]Error writing files:[/red] {e}")
@@ -380,6 +537,6 @@ def run_deploy(
 
     console.print()
     console.print(f"[green]✓ Model deployed:[/green] {answers.name} {answers.version}")
-    console.print(f"[green]✓ Endpoint:[/green]    http://localhost:8000/predict")
-    console.print(f"[green]✓ Playground:[/green]  http://localhost:8000/playground")
-    console.print(f"[green]✓ OpenAPI:[/green]     http://localhost:8000/docs")
+    _print_endpoints(mode)
+    if target:
+        _handle_target(target, answers, yes=yes, is_tty=is_tty)

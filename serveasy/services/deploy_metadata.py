@@ -18,6 +18,18 @@ SCHEMA = 1
 _device_cache: dict[tuple[str, str], tuple[float, str | None]] = {}
 
 
+def _artifact_info(artifact: Path) -> dict:
+    if artifact.is_dir():
+        files = sorted(p for p in artifact.rglob("*") if p.is_file())
+        h = hashlib.sha256()
+        for p in files:
+            h.update(str(p.relative_to(artifact)).encode())
+            h.update(_sha256(p).encode())
+        return {"file": artifact.name, "directory": True, "files": len(files),
+                "size_bytes": sum(p.stat().st_size for p in files), "sha256": h.hexdigest()}
+    return {"file": artifact.name, "size_bytes": artifact.stat().st_size, "sha256": _sha256(artifact)}
+
+
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -26,7 +38,7 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def build(meta, answers, artifact: Path, generated_by: str) -> dict:
+def build(meta, answers, artifact: Path, generated_by: str, validated: bool = True) -> dict:
     """Assemble the record. `generated_by` is "template", "llm" or "scaffold"."""
     try:
         from importlib.metadata import version as _v
@@ -53,12 +65,10 @@ def build(meta, answers, artifact: Path, generated_by: str) -> dict:
         "device": answers.device,
         "routing": answers.routing,
         "sample_input": answers.sample_input,
-        "artifact": {
-            "file": artifact.name,
-            "size_bytes": artifact.stat().st_size,
-            "sha256": _sha256(artifact),
-        },
+        "components": (getattr(meta, "raw_facts", {}) or {}).get("components"),
+        "artifact": _artifact_info(artifact),
         "generated_by": generated_by,
+        "validated": validated,
         "deployed_at": datetime.now(timezone.utc).isoformat(),
         "serveasy_version": serveasy_version,
     }

@@ -64,6 +64,7 @@ services:
     command: ["arq", "serveasy.infra.queue.worker.WorkerSettings"]
     env_file: .env
     environment:
+      WORKER_METRICS_PORT: "9100"      # the worker's own /metrics, scraped by Prometheus
       DATABASE_URL: postgresql://${POSTGRES_USER:-serveasy}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-serveasy}
       REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379/0
     volumes:
@@ -94,10 +95,35 @@ services:
       - "9090:9090"
     volumes:
       - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
     networks:
       - inference-net
     depends_on:
       - api
+
+  # Logs: Alloy reads the api and worker containers' JSON logs and ships them to Loki;
+  # Grafana's Loki data source is provisioned. Alloy needs the Docker socket (read-only).
+  loki:
+    image: grafana/loki:3.0.0
+    profiles: [observability]
+    command: ["-config.file=/etc/loki/loki-config.yml"]
+    volumes:
+      - ./deploy/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki_data:/loki
+    networks:
+      - inference-net
+
+  alloy:
+    image: grafana/alloy:v1.2.0
+    profiles: [observability]
+    command: ["run", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./deploy/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - inference-net
+    depends_on:
+      - loki
 
   grafana:
     image: grafana/grafana:10.4.2
@@ -113,10 +139,12 @@ services:
       - inference-net
     depends_on:
       - prometheus
+      - loki
 
 volumes:
   pgdata:
   grafana_data:
+  loki_data:
 
 networks:
   inference-net:

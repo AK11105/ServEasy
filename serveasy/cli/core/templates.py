@@ -96,6 +96,70 @@ def predict(self, x):
 ''' + _TO_PLAIN
 
 
+_TORCHSCRIPT_LOAD = '''\
+def load(self) -> None:
+    import torch
+    self._model = torch.jit.load({path!r}, map_location="cpu")
+    self._model.eval()'''
+
+_TORCHSCRIPT_PREDICT = '''\
+def predict(self, x):
+    import torch
+    with torch.no_grad():
+        out = self._model(torch.as_tensor(x, dtype=torch.float32).unsqueeze(0))
+    if isinstance(out, (tuple, list)):
+        out = out[0]
+    return out[0].tolist()'''
+
+# Hugging Face architecture suffix -> pipeline task. Question answering needs two inputs, so it is absent.
+_HF_TASKS = (
+    ("ForSequenceClassification", "text-classification"),
+    ("ForTokenClassification", "token-classification"),
+    ("ForCausalLM", "text-generation"),
+    ("LMHeadModel", "text-generation"),
+    ("ForMaskedLM", "fill-mask"),
+    ("ForConditionalGeneration", "text2text-generation"),
+    ("ForSeq2SeqLM", "text2text-generation"),
+    ("ForImageClassification", "image-classification"),
+    ("ForAudioClassification", "audio-classification"),
+)
+
+_HF_LOAD = '''\
+def load(self) -> None:
+    from transformers import pipeline
+    self._pipe = pipeline({task!r}, model={path!r})'''
+
+_HF_PREDICT = '''\
+def predict(self, x):
+    out = self._pipe(x)
+    if isinstance(out, list) and len(out) == 1:
+        out = out[0]
+    return out'''
+
+_HF_FEATURES_PREDICT = '''\
+def predict(self, x):
+    import numpy as np
+    out = self._pipe(x)
+    return np.asarray(out[0]).mean(axis=0).tolist()'''
+
+_ST_DIR_LOAD = '''\
+def load(self) -> None:
+    from sentence_transformers import SentenceTransformer
+    self._model = SentenceTransformer({path!r}, device="cpu")'''
+
+
+def hf_task(meta: ArtifactMetadata) -> str | None:
+    """The transformers pipeline task for a Hugging Face folder, or None when it needs more than one input."""
+    cfg = meta.raw_facts.get("hf_config") or {}
+    for arch in cfg.get("architectures") or []:
+        for suffix, task in _HF_TASKS:
+            if str(arch).endswith(suffix):
+                return task
+        if str(arch).endswith("Model") and not cfg.get("is_decoder"):
+            return "feature-extraction"
+    return None
+
+
 def _is_text_pipeline(meta: ArtifactMetadata) -> bool:
     steps = list(meta.class_hierarchy or [])
     return bool(steps) and steps[0] in _TEXT_VECTORIZERS
@@ -114,10 +178,20 @@ def deterministic_code(meta: ArtifactMetadata, artifact_dest: str) -> GeneratedC
         load, predict = _LOAD_PICKLE.format(path=path), _LIGHTGBM
     elif fw == "catboost":
         load, predict = _LOAD_PICKLE.format(path=path), _CATBOOST
-    elif fw == "sentence_transformers":
+    elif fw == "sentence_transformers" and not meta.raw_facts.get("is_directory"):
         load, predict = _LOAD_PICKLE.format(path=path), _SENTENCE_TRANSFORMERS
     elif fw == "onnx":
         load, predict = _ONNX_LOAD.format(path=path), _ONNX_PREDICT
+    elif fw == "pytorch" and str(meta.load_format) == "torchscript":
+        load, predict = _TORCHSCRIPT_LOAD.format(path=path), _TORCHSCRIPT_PREDICT
+    elif fw == "transformers" and meta.raw_facts.get("is_directory") and not meta.raw_facts.get("is_peft_adapter"):
+        task = hf_task(meta)
+        if task is None:
+            return None
+        load = _HF_LOAD.format(task=task, path=path)
+        predict = _HF_FEATURES_PREDICT if task == "feature-extraction" else _HF_PREDICT
+    elif fw == "sentence_transformers" and meta.raw_facts.get("is_directory"):
+        load, predict = _ST_DIR_LOAD.format(path=path), _SENTENCE_TRANSFORMERS
     else:
         return None
     return GeneratedCode(load_body=load, predict_body=predict, raw=f"{load}\n\n{predict}")
@@ -130,6 +204,16 @@ def suggest_sample_input(meta: ArtifactMetadata) -> str | None:
         return '"this is a sample sentence"'
     if fw == "sentence_transformers":
         return '"this is a sample sentence"'
+    if fw == "transformers" and meta.raw_facts.get("is_directory"):
+        task = hf_task(meta)
+        if task in ("text-classification", "token-classification", "feature-extraction", "text2text-generation"):
+            return '"this is a sample sentence"'
+        if task == "text-generation":
+            return '"Once upon a time"'
+        if task == "fill-mask":
+            return '"The capital of France is [MASK]."'
+    if fw == "pytorch" and str(meta.load_format) == "torchscript":
+        return None
     if fw in ("sklearn", "xgboost", "lightgbm", "catboost") and meta.feature_count:
         return "[" + ", ".join(["0.0"] * int(meta.feature_count)) + "]"
     if fw == "onnx":

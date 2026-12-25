@@ -97,6 +97,8 @@ class PickleExtractor(BaseExtractor):
             if framework == "sklearn":
                 if hasattr(obj, "steps"):
                     raw_facts["pipeline_steps"] = [type(s).__name__ for _, s in obj.steps]
+                    from serveasy.cli.core.components import flatten_sklearn
+                    raw_facts["component_classes"] = flatten_sklearn(obj)
                 if hasattr(obj, "n_features_in_"):
                     raw_facts["n_features_in"] = int(obj.n_features_in_)
                 if hasattr(obj, "classes_"):

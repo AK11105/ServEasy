@@ -37,7 +37,20 @@ def main() -> None:
         "deploy",
         help="Deploy a trained model artifact to ServEasy.",
     )
-    deploy_parser.add_argument("artifact", help="Path to the model artifact (.pkl, .joblib, etc.)")
+    deploy_parser.add_argument("artifact", nargs="?", default=None,
+                               help="Path to the model artifact (.pkl, .joblib, a model folder, ...). "
+                                    "Omit it to read it from deploy.yaml")
+    deploy_parser.add_argument("--config", "-c", dest="config", default=None,
+                               help="Read answers from this YAML file (default: ./deploy.yaml when no artifact is given). "
+                                    "Command-line flags win.")
+    deploy_parser.add_argument("--explain", dest="explain", action="store_true",
+                               help="Say what was found, how the code will be written and why, before doing it")
+    deploy_parser.add_argument("--target", dest="target", default=None,
+                               help="After deploying, prepare it for another platform "
+                                    "(docker, modal, replicate, bentoml, ray, sagemaker, local). See `serveasy export --list`.")
+    deploy_parser.add_argument("--mode", dest="mode", choices=["local", "lan", "public"], default=None,
+                               help="Where the endpoint should be reachable (default: local). "
+                                    "lan and public print the exact commands; nothing is exposed automatically.")
     deploy_parser.add_argument("--name", help="Model name (default: derived from filename)")
     deploy_parser.add_argument("--version", help="Version string (default: auto-incremented)")
     deploy_parser.add_argument("--device", choices=["cpu", "gpu"], help="Execution target")
@@ -59,6 +72,9 @@ def main() -> None:
                                help="Skip all confirmation prompts (CI mode). "
                                     "Implies --allow-load.")
 
+    deploy_parser.add_argument("--allow-dangerous", dest="allow_dangerous", action="store_true",
+                               help="Load a pickle even though it imports system or process calls "
+                                    "(os, subprocess, eval...). --allow-load/--yes do not imply this.")
     deploy_parser.add_argument("--ai", dest="ai", action="store_true",
                                help="Have an LLM write load()/predict() instead of the built-in templates "
                                     "(needs GROQ_API_KEY). Use it for frameworks without a template.")
@@ -75,6 +91,54 @@ def main() -> None:
     serve_parser.add_argument("--reload", dest="reload", action="store_true",
                               help="Restart the server when source files change (development)")
 
+
+    # init
+    init_parser = subparsers.add_parser("init", help="Inspect an artifact and write a deploy.yaml for it.")
+    init_parser.add_argument("artifact", help="Path to the model artifact")
+    init_parser.add_argument("--out", default="deploy.yaml", help="File to write (default: deploy.yaml)")
+    init_parser.add_argument("--name"); init_parser.add_argument("--version")
+    init_parser.add_argument("--device", choices=["cpu", "gpu"]); init_parser.add_argument("--routing", choices=["static", "canary", "ab"])
+    init_parser.add_argument("--sample-input", dest="sample_input"); init_parser.add_argument("--framework")
+    init_parser.add_argument("--force", action="store_true", help="Overwrite an existing file")
+
+    # package / export
+    package_parser = subparsers.add_parser("package", help="Build a portable package (folder + zip) from a deployed model.")
+    package_parser.add_argument("model", help="name or name:version")
+    package_parser.add_argument("--out", default="dist", help="Output folder (default: dist)")
+    package_parser.add_argument("--no-zip", dest="no_zip", action="store_true")
+
+    export_parser = subparsers.add_parser("export", help="Write the files another platform needs (docker, modal, bentoml, ...).")
+    export_parser.add_argument("model", nargs="?", help="name or name:version")
+    export_parser.add_argument("--target", help="docker | modal | replicate | bentoml | ray | sagemaker | local")
+    export_parser.add_argument("--out", default="dist", help="Output folder (default: dist)")
+    export_parser.add_argument("--list", dest="list_targets", action="store_true", help="List the targets")
+
+    # snippets / benchmark / recommend / expose
+    snippets_parser = subparsers.add_parser("snippets", help="Print curl, Python, JavaScript and embed code for a deployed model.")
+    snippets_parser.add_argument("model", help="name or name:version")
+    snippets_parser.add_argument("--lang", choices=["all", "curl", "python", "javascript", "embed"], default="all")
+    snippets_parser.add_argument("--host", default="http://localhost:8000")
+    snippets_parser.add_argument("--api-key", dest="api_key", default="dev-key")
+
+    bench_parser = subparsers.add_parser("benchmark", help="Measure latency and throughput of a deployed model.")
+    bench_parser.add_argument("model", help="name or name:version")
+    bench_parser.add_argument("-n", type=int, default=100, help="Requests (default: 100)")
+    bench_parser.add_argument("--warmup", type=int, default=5)
+    bench_parser.add_argument("--input", dest="input_json", help="Input as JSON (default: the recorded sample input)")
+    bench_parser.add_argument("--url", help="Benchmark a running server instead of the model in-process")
+    bench_parser.add_argument("--api-key", dest="api_key", default="dev-key")
+    bench_parser.add_argument("--concurrency", type=int, default=1)
+    bench_parser.add_argument("--json", dest="as_json", action="store_true")
+
+    rec_parser = subparsers.add_parser("recommend", help="Rank deployment targets for a model and score its readiness.")
+    rec_parser.add_argument("target", help="A deployed model (name or name:version) or an artifact path")
+    rec_parser.add_argument("--json", dest="as_json", action="store_true")
+
+    expose_parser = subparsers.add_parser("expose", help="Open a public tunnel to the local server (asks first).")
+    expose_parser.add_argument("--provider", choices=["cloudflared", "ngrok"], default="cloudflared")
+    expose_parser.add_argument("--port", type=int, default=8000)
+    expose_parser.add_argument("--yes", "-y", action="store_true", help="Do not ask for confirmation")
+
     # fix subcommand
     fix_parser = subparsers.add_parser(
         "fix",
@@ -84,6 +148,8 @@ def main() -> None:
     fix_parser.add_argument("--sample-input", dest="sample_input", default=None, help="Sample input for validation (@file for file, - for stdin)")
     fix_parser.add_argument("--yes", "-y", dest="yes", action="store_true",
                             help="Skip all confirmation prompts (CI mode).")
+    fix_parser.add_argument("--dry-run", dest="dry_run", action="store_true",
+                            help="Show the diff of the fix but write nothing")
 
     # logs subcommand
     logs_parser = subparsers.add_parser(
@@ -125,18 +191,39 @@ def main() -> None:
 
     if args.command == "deploy":
         from serveasy.cli.commands.deploy import run_deploy
+        from serveasy.cli.core.deploy_config import DEFAULT_FILE, load_config
+        cfg: dict = {}
+        cfg_path = args.config or (DEFAULT_FILE if args.artifact is None else None)
+        if cfg_path:
+            try:
+                cfg = load_config(cfg_path)
+            except ValueError as e:
+                print(f"Error: {e}")
+                sys.exit(1)
+
+        def pick(flag, key, default=None):
+            return flag if flag not in (None, False) else cfg.get(key, default)
+
+        artifact = args.artifact or cfg.get("artifact")
+        if not artifact:
+            print("Error: give an artifact path, or put `artifact:` in deploy.yaml (see `serveasy init`).")
+            sys.exit(1)
         run_deploy(
-            artifact_path=args.artifact,
-            name=args.name,
-            version=args.version,
-            device=args.device,
-            routing=args.routing,
-            sample_input=args.sample_input,
+            artifact_path=artifact,
+            name=pick(args.name, "name"),
+            version=pick(args.version, "version"),
+            device=pick(args.device, "device"),
+            routing=pick(args.routing, "routing"),
+            sample_input=pick(args.sample_input, "sample_input"),
             dry_run=args.dry_run,
-            framework=args.framework,
-            allow_load=args.allow_load,
+            framework=pick(args.framework, "framework"),
+            allow_load=bool(pick(args.allow_load, "allow_load", False)),
             yes=args.yes,
-            ai=args.ai,
+            ai=bool(pick(args.ai, "ai", False)),
+            allow_dangerous=bool(pick(args.allow_dangerous, "allow_dangerous", False)),
+            explain=args.explain,
+            target=pick(args.target, "target"),
+            mode=pick(args.mode, "mode", "local"),
         )
     elif args.command == "serve":
         from serveasy.cli.commands.serve import run_serve
@@ -147,7 +234,31 @@ def main() -> None:
             model_dir=args.model_dir,
             sample_input=args.sample_input,
             yes=args.yes,
+            dry_run=args.dry_run,
         )
+    elif args.command == "init":
+        from serveasy.cli.commands.init import run_init
+        run_init(args.artifact, out=args.out, name=args.name, version=args.version, device=args.device,
+                 routing=args.routing, sample_input=args.sample_input, framework=args.framework, force=args.force)
+    elif args.command == "package":
+        from serveasy.cli.commands.package import run_package
+        run_package(args.model, out=args.out, no_zip=args.no_zip)
+    elif args.command == "export":
+        from serveasy.cli.commands.package import run_export
+        run_export(args.model, target=args.target, out=args.out, list_targets=args.list_targets)
+    elif args.command == "snippets":
+        from serveasy.cli.commands.snippets import run_snippets
+        run_snippets(args.model, lang=args.lang, host=args.host, api_key=args.api_key)
+    elif args.command == "benchmark":
+        from serveasy.cli.commands.benchmark import run_benchmark
+        run_benchmark(args.model, n=args.n, warmup=args.warmup, input_json=args.input_json, url=args.url,
+                      api_key=args.api_key, concurrency=args.concurrency, as_json=args.as_json)
+    elif args.command == "recommend":
+        from serveasy.cli.commands.recommend import run_recommend
+        run_recommend(args.target, as_json=args.as_json)
+    elif args.command == "expose":
+        from serveasy.cli.commands.expose import run_expose
+        run_expose(provider=args.provider, port=args.port, yes=args.yes)
     elif args.command == "logs":
         from serveasy.cli.commands.logs import run_logs
         run_logs(

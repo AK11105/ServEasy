@@ -76,16 +76,34 @@ def test_yes_without_sample_input_deploys_sklearn_text_model_without_llm(monkeyp
     assert json.loads((models / "routes.json").read_text())["s"] == {"strategy": "static", "version": "v1"}
 
 
+class _MyOwnModel:
+    """A pickled instance of this imports this test module: not a known ML library."""
+    def predict(self, x):
+        return 1
+
+
 def test_declined_deserialization_writes_scaffold_and_never_loads_artifact(monkeypatch, tmp_path):
+    import pickle
     from serveasy.cli.commands.deploy import run_deploy
+    art = tmp_path / "mine.pkl"
+    art.write_bytes(pickle.dumps(_MyOwnModel()))
     models = tmp_path / "models"
     monkeypatch.setenv("MODELS_DIR", str(models))
     monkeypatch.setattr("serveasy.cli.commands.deploy._is_interactive", lambda: False)
     called = []
     monkeypatch.setattr("serveasy.cli.commands.deploy.validate_pipeline", lambda *a, **k: called.append(1))
-    run_deploy(str(FIXTURE), name="s", version="v1", device="cpu", routing="static", sample_input="x")
+    run_deploy(str(art), name="s", version="v1", device="cpu", routing="static", sample_input="x")
     assert not called
     assert "NotImplementedError" in (models / "s" / "v1" / "definition.py").read_text()
+
+
+def test_known_library_pickle_loads_without_asking(monkeypatch, tmp_path):
+    from serveasy.cli.commands.deploy import run_deploy
+    models = tmp_path / "models"
+    monkeypatch.setenv("MODELS_DIR", str(models))
+    monkeypatch.setattr("serveasy.cli.commands.deploy._is_interactive", lambda: False)
+    run_deploy(str(FIXTURE), name="s", version="v1", device="cpu", routing="static", sample_input='"great"')
+    assert "predict([x])" in (models / "s" / "v1" / "definition.py").read_text()
 
 
 def test_no_template_and_no_ai_writes_scaffold(monkeypatch, tmp_path):

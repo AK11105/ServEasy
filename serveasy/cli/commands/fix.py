@@ -22,7 +22,7 @@ def _parse_sample_input(raw: str):
     return parse_sample_input(raw)
 
 
-def run_fix(model_dir: str, sample_input: str | None = None, yes: bool = False) -> None:
+def run_fix(model_dir: str, sample_input: str | None = None, yes: bool = False, dry_run: bool = False) -> None:
     definition_path = Path(model_dir) / "definition.py"
     if not definition_path.exists():
         console.print(f"[red]Error:[/red] {definition_path} not found.")
@@ -94,6 +94,10 @@ def run_fix(model_dir: str, sample_input: str | None = None, yes: bool = False) 
     else:
         console.print("  (no changes)")
 
+    if dry_run:
+        console.print("\n[yellow]Dry run: nothing written.[/yellow]")
+        return
+
     if not yes and _is_interactive():
         try:
             confirm = input("\n? Write fixed file? (Y/n) > ").strip().lower()
@@ -107,16 +111,36 @@ def run_fix(model_dir: str, sample_input: str | None = None, yes: bool = False) 
     console.print(f"\n[green]Done.[/green] Written: {definition_path}")
 
 
+def _find_model_class(tree):
+    """The class that holds load() and predict(): the one extending BaseModel, whatever its name
+    (a hand-edited definition may have renamed `_GeneratedModel`)."""
+    import ast
+    classes = [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
+
+    def extends_base_model(c) -> bool:
+        for b in c.bases:
+            if (isinstance(b, ast.Name) and b.id == "BaseModel") or (isinstance(b, ast.Attribute) and b.attr == "BaseModel"):
+                return True
+        return False
+
+    def has_both(c) -> bool:
+        names = {n.name for n in c.body if isinstance(n, ast.FunctionDef)}
+        return {"load", "predict"} <= names
+
+    for pick in (lambda c: extends_base_model(c) and has_both(c), has_both, lambda c: c.name == "_GeneratedModel"):
+        for c in classes:
+            if pick(c):
+                return c
+    raise ValueError("no class with load() and predict() found in definition.py")
+
+
 def _splice_methods(source: str, load_body: str, predict_body: str) -> str:
     import ast
     import textwrap
 
     tree = ast.parse(source)
     lines = source.splitlines(keepends=True)
-    cls = next(
-        n for n in ast.walk(tree)
-        if isinstance(n, ast.ClassDef) and n.name == "_GeneratedModel"
-    )
+    cls = _find_model_class(tree)
     replacements: dict[str, tuple[int, int, str]] = {}
     for node in cls.body:
         if isinstance(node, ast.FunctionDef):

@@ -39,6 +39,9 @@ class DirectoryExtractor(BaseExtractor):
             with open(tok_path) as f:
                 raw_facts["tokenizer_class"] = json.load(f).get("tokenizer_class")
 
+        if "modules.json" in files or "sentence_bert_config.json" in files:
+            raw_facts["framework"] = "sentence_transformers"
+
         if "saved_model.pb" in files:
             raw_facts["format"] = "tf_savedmodel"
             raw_facts["framework"] = "tensorflow"
