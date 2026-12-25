@@ -439,7 +439,8 @@ def test_explain_says_what_why_and_what_next(env, tmp_path, monkeypatch, capsys)
                sample_input='"great"', yes=True, dry_run=True, explain=True)
     out = capsys.readouterr().out
     assert "Explain" in out and "known ML libraries" in out and "built-in sklearn template" in out
-    assert "no earlier version to canary against" in out and "Readiness" in out
+    flat = " ".join(out.split())                         # the console wraps long lines
+    assert "no earlier version to canary against" in flat and "Readiness" in flat
     assert not (env / "exp").exists()                   # --dry-run still writes nothing
 
 

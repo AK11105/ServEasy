@@ -65,7 +65,7 @@ class DeploymentAdapter(ABC):
         out_dir: Path,
         *,
         dry_run: bool = True,
-        runner: Callable[..., "subprocess.CompletedProcess"] = subprocess.run,
+        runner: Callable[..., "subprocess.CompletedProcess"] | None = None,
     ) -> DeploymentResult:
         files = self.prepare(package, out_dir)
         cmds = self.commands(package, out_dir)
@@ -84,6 +84,7 @@ class DeploymentAdapter(ABC):
                 ok=False, adapter=self.name, steps=steps, files=files,
                 message=f"{self.name}: missing tool(s) on PATH: {', '.join(missing)}",
             )
+        runner = runner or subprocess.run   # looked up now, so a test that patches subprocess.run is honoured
         for cmd in cmds:
             done = runner(cmd, cwd=str(out_dir), capture_output=True, text=True)
             if done.returncode != 0:

@@ -45,13 +45,13 @@ class LocalAdapter(DeploymentAdapter):
     def url(self, package):
         return f"http://localhost:{self.port}"
 
-    def deploy(self, package, out_dir, *, dry_run=True, runner=subprocess.Popen):
+    def deploy(self, package, out_dir, *, dry_run=True, runner=None):
         cmds = self.commands(package, out_dir)
         steps = [" ".join(c) for c in cmds]
         if dry_run:
             return DeploymentResult(True, self.name, steps=steps, url=self.url(package),
                                     message="local: dry run. Nothing was started.")
-        proc = runner(cmds[0], cwd=str(out_dir))
+        proc = (runner or subprocess.Popen)(cmds[0], cwd=str(out_dir))
         pid = getattr(proc, "pid", None)
         if pid:
             _write(Path(out_dir) / ".serveasy.pid", str(pid))

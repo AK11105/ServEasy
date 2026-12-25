@@ -34,7 +34,7 @@ Done in the second pass (same branch, same day):
 Not done, and why:
 
 * Not run: Docker (deployment is handled last, by the owner; Dockerfile, Compose, Loki and Alloy files were edited as text), Postgres, Redis, the arq worker against a real Redis, ngrok, cloudflared, Modal, Replicate, a live Groq call. The LLM paths (`--ai`, `fix`) and the platform adapters are tested with mocks only.
-* `tests/cli/test_workflow_commands.py` is committed but was not run: the auto-mode safety check blocked running it. Run it once yourself: `uv run pytest tests/cli/test_workflow_commands.py --no-cov`.
+* `tests/cli/test_workflow_commands.py` was blocked once by the auto-mode safety check, then run at the end: 2 failures (a mocked `subprocess.run` default argument captured at import, which let the Docker test call the real `docker` binary and fail to connect; and a console-wrapped assertion) were fixed, and all 56 pass.
 * The one live test, `test_generate_live_sklearn`, failed against Groq with `NotFound`; it was run once by accident with the owner's key during the overnight work. The default model `llama-3.3-70b-versatile` has probably been retired; confirm and change it (`SERVEASY_LLM_MODEL`) before relying on `--ai`. The test suite no longer reads `.env`.
 * Not published to PyPI (no credentials, by design). The Start page still says `git clone`; switch it to `pip install serveasy` only after publishing.
 
