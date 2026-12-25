@@ -16,6 +16,7 @@ desc: Every environment variable, config file, API key scope, executor and stora
 <tr><td><code>DATABASE_URL</code></td><td>unset (SQLite)</td><td>A Postgres DSN turns on the Postgres job store</td></tr>
 <tr><td><code>REDIS_URL</code></td><td>unset (in-process)</td><td>Turns on the arq queue and shared rate limits</td></tr>
 <tr><td><code>SQLITE_DB_PATH</code></td><td><code>serveasy/instance/jobs.db</code></td><td>SQLite job store location (the API server only)</td></tr>
+<tr data-claim="rate.config"><td><code>RATE_LIMIT_PER_SECOND</code></td><td><code>10</code></td><td>Requests per second per tenant on <code>/predict</code> and <code>/predict/async</code>; the batch routes get half. <code>0</code> turns rate limiting off</td></tr>
 <tr><td><code>CPU_EXECUTOR_WORKERS</code></td><td><code>8</code></td><td>Threads in the <code>cpu</code> pool</td></tr>
 <tr><td><code>GPU_EXECUTOR_WORKERS</code></td><td><code>2</code></td><td>Threads in the <code>gpu</code> pool</td></tr>
 <tr><td><code>LOG_LEVEL</code></td><td><code>INFO</code></td><td>Log verbosity</td></tr>

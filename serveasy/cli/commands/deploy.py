@@ -12,6 +12,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.table import Table
 
+from serveasy.cli.core import repair
 from serveasy.cli.core.agent import GeneratedCode, fix, generate
 from serveasy.cli.core.inspector import ArtifactMetadata, inspect_artifact
 from serveasy.cli.core.interpreter import _DEFAULT_MODEL as _INTERPRETER_DEFAULT_MODEL
@@ -216,17 +217,25 @@ def _run_validation_loop(
                 )
                 return code
 
-            console.print(f"  [red]Validation failed (attempt {attempt}/{_MAX_RETRIES}).[/red]")
-            console.print(f"  [dim]{result.error}[/dim]")
+            console.print(f"  [red]Candidate {attempt}/{attempts} failed:[/red] {repair.brief(result.error)}")
+            if os.environ.get("SERVEASY_DEBUG"):
+                console.print(f"  [dim]{result.error}[/dim]")
             logger.warning(
                 event="ValidationFailed", component=_COMPONENT, deployment_id=deployment_id,
                 error=result.error, error_type=result.error_type,
             )
 
+            if alternates and repair.failed_in_load(result.error):
+                # Every candidate shares this load(): another predict() body cannot help.
+                console.print("  [dim]The artifact itself did not load, so the other candidates are skipped.[/dim]")
+                alternates = []
             if alternates:
                 code = alternates.pop(0)
-                console.print("  [dim]Trying the next candidate...[/dim]")
                 continue
+            for hint in repair.diagnose(result.error):
+                console.print(f"  [yellow]Hint:[/yellow] {hint}")
+            if not allow_llm_fix:
+                return None                     # the same code would fail the same way
 
             if allow_llm_fix and attempt < _MAX_RETRIES:
                 try:
@@ -337,6 +346,19 @@ def run_deploy(
         event="ArtifactInspectionCompleted", component=_COMPONENT, deployment_id=deployment_id,
         artifact_type=meta.raw_facts.get("format"), file_size_bytes=os.path.getsize(artifact_path),
     )
+
+    if not framework:
+        broken = repair.why_unreadable(meta, artifact_path)
+        if broken:
+            console.print(f"\n[red]Cannot deploy this:[/red] {broken}.")
+            for hint in repair.diagnose(broken):
+                console.print(f"  [yellow]Hint:[/yellow] {hint}")
+            console.print("  [dim]Nothing was written. Pass --framework to write a scaffold for it anyway.[/dim]")
+            logger.error(
+                event="DeploymentFailed", component=_COMPONENT, deployment_id=deployment_id,
+                stage="inspection", error=broken, error_type="UnreadableArtifact",
+            )
+            sys.exit(1)
 
     _print_metadata(meta)
 

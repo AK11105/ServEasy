@@ -363,7 +363,21 @@ def _():
     codes = [client().post("/predict/batch", json={**ECHO, "items": [1]}, headers={"X-API-Key": "lim-batch"}).status_code for _ in range(25)]
     assert codes[:5] == [200] * 5 and 429 in codes, codes
     s = src("serveasy/adapters/http/middleware/rate_limit.py")
-    assert '"/predict/async": make_rate_limiter(rate=10' in s and '"/predict/async/batch": make_rate_limiter(rate=5' in s
+    assert '"/predict/async": make_rate_limiter(rate=n' in s and '"/predict/async/batch": make_rate_limiter(rate=half' in s and "half = max(1, n // 2)" in s
+
+
+@claim("rate.config", "RATE_LIMIT_PER_SECOND sets the /predict limit per tenant (default 10), the batch routes get half, and 0 turns rate limiting off")
+def _():
+    code = '''
+from fastapi.testclient import TestClient
+from serveasy.adapters.http.app import app
+with TestClient(app, raise_server_exceptions=False) as c:
+    codes = [c.post("/predict", headers={"X-API-Key": "dev-key"}, json={"model": "echo", "version": "v1", "data": 1}).status_code for _ in range(8)]
+print("CODES", codes.count(200), codes.count(429))
+'''
+    for limit, want in (("3", "CODES 3 5"), ("0", "CODES 8 0")):
+        out = run_py(code, {"RATE_LIMIT_PER_SECOND": limit, "API_KEYS": "dev-key:t_cfg:predict"})
+        assert want in out.stdout, (limit, out.stdout, out.stderr[-300:])
 
 
 @claim("rate.header", "Authenticated responses carry X-RateLimit-Mode (local without Redis)")
@@ -567,7 +581,7 @@ def _():
 APP_ENV = ["API_KEYS", "ENV", "DATABASE_URL", "REDIS_URL", "SQLITE_DB_PATH", "CPU_EXECUTOR_WORKERS", "GPU_EXECUTOR_WORKERS",
            "LOG_LEVEL", "LOG_ERROR_FILE", "LOG_DB_PATH", "LOG_RETENTION_DAYS", "OTEL_EXPORTER_OTLP_ENDPOINT",
            "OTEL_SERVICE_NAME", "GROQ_API_KEY", "SERVEASY_LLM_MODEL", "MODELS_DIR", "ROUTING_FILE", "WORKER_METRICS_PORT",
-           "SERVEASY_CACHE", "SERVEASY_INSPECT_TIMEOUT"]
+           "SERVEASY_CACHE", "SERVEASY_INSPECT_TIMEOUT", "RATE_LIMIT_PER_SECOND"]
 COMPOSE_ENV = ["POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "REDIS_PASSWORD", "API_MEMORY_LIMIT", "GRAFANA_PASSWORD"]
 
 
@@ -867,9 +881,11 @@ def _():
     assert 'else:\n        return {{"deserialization_risk": "medium", "execution_risk": "medium"}}' in s
 
 
-@claim("cli.size.limit", "Pickle artifacts over 100 MB are never deserialized during inspection")
+@claim("cli.size.limit", "A pickle over 100 MB is never deserialized during inspection unless the static scan found only known ML library imports; those load whatever their size")
 def _():
-    assert "100" in src("serveasy/cli/core/inspector.py") and "MB" in src("serveasy/cli/core/inspector.py")
+    s = src("serveasy/cli/core/inspector.py")
+    assert "_SIZE_LIMIT_MB = 100.0" in s and "exceeds {_SIZE_LIMIT_MB} MB size limit" in s
+    assert '_verdict == "known":' in s and 'raw["artifact_size_mb"] <= _SIZE_LIMIT_MB:' not in s
 
 
 # ------------------------------------------------------------ observability
@@ -1061,7 +1077,7 @@ def _():
     assert "validate_pipeline(" in src("serveasy/cli/commands/deploy.py")
 
 
-@claim("cli.templates", "deploy writes load() and predict() from built-in templates (no LLM) for sklearn, xgboost, lightgbm, catboost, onnx, sentence-transformers, TorchScript and Hugging Face folders; other frameworks get a scaffold unless --ai is passed")
+@claim("cli.templates", "deploy writes load() and predict() from built-in templates (no LLM) for sklearn, xgboost, lightgbm, catboost (pickles and native files), Keras, onnx, sentence-transformers, TorchScript, torch.save(model) of torch-only classes and Hugging Face folders; any other loadable pickle gets validated candidates; the rest get a scaffold unless --ai is passed")
 def _():
     from serveasy.cli.core.inspector import ArtifactMetadata, FieldValue
     from serveasy.cli.core.templates import deterministic_code

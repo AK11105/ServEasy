@@ -39,6 +39,21 @@ class PickleExtractor(BaseExtractor):
         raw_facts["has_steps"] = hasattr(obj, "steps")
         raw_facts["methods"] = [n for n in ("predict", "transform", "encode", "__call__")
                                 if callable(getattr(obj, n, None))]
+        if not raw_facts["methods"] and isinstance(obj, (dict, list, tuple)):
+            # A bundle ({"model": ..., "scaler": ...}): say what is inside, so the code can pick the right part.
+            _parts = list((obj.items() if isinstance(obj, dict) else enumerate(obj)))[:50]
+            _entries = {}
+            for _k, _v in _parts:
+                _ms = [n for n in ("predict", "transform", "encode", "__call__") if callable(getattr(_v, n, None))]
+                if _ms:
+                    _entries[_k if isinstance(_k, (str, int)) else str(_k)] = {"class": type(_v).__name__, "methods": _ms}
+            raw_facts["container"] = {"type": type(obj).__name__, "entries": _entries, "size": len(obj)}
+            # The input is shaped for the first transformer if there is one, else for the first entry that says.
+            _counted = [(_k, getattr(_v, "n_features_in_", None)) for _k, _v in _parts if _k in _entries]
+            _counted = [(k, n) for k, n in _counted if n is not None]
+            _first = [n for k, n in _counted if "transform" in _entries[k]["methods"]] or [n for k, n in _counted]
+            if _first:
+                raw_facts["n_features_in"] = int(_first[0])
         raw_facts["method_params"] = {}
         for _m in raw_facts["methods"]:
             try:
@@ -116,6 +131,11 @@ class PickleExtractor(BaseExtractor):
             framework = "sklearn"
 
         raw_facts["framework"] = framework
+        try:
+            if "n_features_in" not in raw_facts and getattr(obj, "n_features_in_", None) is not None:
+                raw_facts["n_features_in"] = int(obj.n_features_in_)
+        except Exception:
+            pass
 
         # Deep attribute scan
         try:
@@ -158,7 +178,8 @@ class PickleExtractor(BaseExtractor):
                     if hasattr(obj, "n_features_in_"):
                         raw_facts["n_features_in"] = int(obj.n_features_in_)
                 elif isinstance(obj, xgb.Booster):
-                    raw_facts["num_trees"] = obj.num_trees()
+                    raw_facts["n_features_in"] = int(obj.num_features())
+                    raw_facts["num_trees"] = int(obj.num_boosted_rounds())     # num_trees() is gone in xgboost 3
 
             elif framework == "lightgbm":
                 import lightgbm as lgb
@@ -169,6 +190,7 @@ class PickleExtractor(BaseExtractor):
                         raw_facts["n_features_in"] = int(obj.n_features_in_)
                 elif isinstance(obj, lgb.Booster):
                     raw_facts["num_trees"] = obj.num_trees()
+                    raw_facts["n_features_in"] = int(obj.num_feature())
 
             elif framework == "catboost":
                 from catboost import CatBoost
@@ -176,6 +198,8 @@ class PickleExtractor(BaseExtractor):
                 fc = obj.get_param("feature_count") or obj.get_param("num_features")
                 if fc is not None:
                     raw_facts["n_features_in"] = int(fc)
+                elif getattr(obj, "feature_names_", None):
+                    raw_facts["n_features_in"] = len(obj.feature_names_)
 
             elif framework == "sentence_transformers":
                 raw_facts["model_name"] = (

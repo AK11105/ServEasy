@@ -70,6 +70,8 @@ def predict(self, x):
 _CATBOOST = '''\
 def predict(self, x):
     out = self._model.predict([x])[0]
+    if getattr(out, "size", None) == 1:    # catboost returns labels as a (n, 1) array
+        out = out.reshape(-1)[0]
 ''' + _TO_PLAIN
 
 _XGB_NATIVE_LOAD = '''\
@@ -102,6 +104,23 @@ def predict(self, x):
         out = out[0]
     return np.asarray(out)[0].tolist()'''
 
+_TF_SAVEDMODEL_LOAD = '''\
+def load(self) -> None:
+    import tensorflow as tf
+    loaded = tf.saved_model.load({path!r})
+    self._fn = loaded.signatures["serving_default"]
+    self._input = next(iter(self._fn.structured_input_signature[1]))
+    self._dtype = self._fn.structured_input_signature[1][self._input].dtype
+    self._loaded = loaded'''
+
+_TF_SAVEDMODEL_PREDICT = '''\
+def predict(self, x):
+    import numpy as np
+    import tensorflow as tf
+    out = self._fn(**{self._input: tf.constant(np.asarray([x]), dtype=self._dtype)})
+    first = out[sorted(out)[0]].numpy()
+    return first[0].tolist()'''
+
 _SENTENCE_TRANSFORMERS = '''\
 def predict(self, x):
     return self._model.encode(x).tolist()'''
@@ -129,7 +148,17 @@ def predict(self, x):
 _TORCHSCRIPT_LOAD = '''\
 def load(self) -> None:
     import torch
-    self._model = torch.jit.load({path!r}, map_location="cpu")
+    try:
+        loader = torch.jit.load
+    except AttributeError:   # the newest torch releases no longer export it at the top of torch.jit
+        from torch.jit._serialization import load as loader
+    self._model = loader({path!r}, map_location="cpu")
+    self._model.eval()'''
+
+_TORCH_FULL_LOAD = '''\
+def load(self) -> None:
+    import torch
+    self._model = torch.load({path!r}, map_location="cpu", weights_only=False)
     self._model.eval()'''
 
 _TORCHSCRIPT_PREDICT = '''\
@@ -208,6 +237,8 @@ def deterministic_code(meta: ArtifactMetadata, artifact_dest: str) -> GeneratedC
         load, predict = _CATBOOST_NATIVE_LOAD.format(path=path), _CATBOOST
     elif native == "keras":
         load, predict = _KERAS_LOAD.format(path=path), _KERAS_PREDICT
+    elif meta.raw_facts.get("format") == "tf_savedmodel":
+        load, predict = _TF_SAVEDMODEL_LOAD.format(path=path), _TF_SAVEDMODEL_PREDICT
     elif fw == "sklearn":
         load = _LOAD_PICKLE.format(path=path)
         predict = _SKLEARN_TEXT if _is_text_pipeline(meta) else _SKLEARN_TABULAR
@@ -223,6 +254,10 @@ def deterministic_code(meta: ArtifactMetadata, artifact_dest: str) -> GeneratedC
         load, predict = _ONNX_LOAD.format(path=path), _ONNX_PREDICT
     elif fw == "pytorch" and str(meta.load_format) == "torchscript":
         load, predict = _TORCHSCRIPT_LOAD.format(path=path), _TORCHSCRIPT_PREDICT
+    elif (fw == "pytorch" and str(meta.load_format) == "full_model"
+          and (meta.raw_facts.get("scan") or {}).get("verdict") == "known"):
+        # torch.save(model): a pickle whose every import is a torch class. Anything else is not loaded for you.
+        load, predict = _TORCH_FULL_LOAD.format(path=path), _TORCHSCRIPT_PREDICT
     elif fw == "transformers" and meta.raw_facts.get("is_directory") and not meta.raw_facts.get("is_peft_adapter"):
         task = hf_task(meta)
         if task is None:
@@ -253,7 +288,7 @@ def suggest_sample_input(meta: ArtifactMetadata) -> str | None:
             return '"The capital of France is [MASK]."'
     if fw == "pytorch" and str(meta.load_format) == "torchscript":
         return None
-    if fw in ("sklearn", "xgboost", "lightgbm", "catboost", "tensorflow") and meta.feature_count:
+    if meta.feature_count and fw not in ("transformers", "sentence_transformers", "pytorch", "onnx"):
         return "[" + ", ".join(["0.0"] * int(meta.feature_count)) + "]"
     if fw == "onnx":
         for item in meta.raw_facts.get("inputs") or []:
@@ -265,11 +300,11 @@ def suggest_sample_input(meta: ArtifactMetadata) -> str | None:
 
 
 # --- The ladder: validation-driven candidates, still no LLM ---------------------------------
-# For an object the templates above do not know (a hand-written class, a statsmodels result, a
-# Keras-style wrapper), the code is not guessed: a short, fixed list of candidate predict() bodies is
-# written, each is run against the sample input in the validation subprocess, and the first one that
-# passes is kept. The candidates are ordered from most to least specific and every one is plain,
-# readable code that ends up in definition.py.
+# For an object the templates above do not know (a hand-written class, a statsmodels result, a bundle
+# dict), the code is not guessed: a short, fixed list of candidate predict() bodies is written, each
+# is run against the sample input in the validation subprocess, and the first one that passes is kept.
+# The candidates are ordered from most to least specific and every one is plain, readable code that
+# ends up in definition.py.
 
 _ADAPT = '''\
     if isinstance(x, dict):
@@ -283,41 +318,87 @@ _ADAPT = '''\
 
 _ENTRY_ORDER = ("predict", "transform", "encode", "__call__")
 _SINGLE_ITEM_NAMES = ("text", "sentence", "string", "s", "query", "prompt", "document", "doc", "item", "sample", "image", "img")
-
-
-def _call_expr(method: str, arg: str) -> str:
-    return f"self._model({arg})" if method == "__call__" else f"self._model.{method}({arg})"
-
-
-def _method_body(method: str, adaptive: bool) -> str:
-    call = _call_expr(method, "arg" if adaptive else "x")
-    head = "def predict(self, x):\n" + (_ADAPT + "\n" if adaptive else "")
-    # A batch of one comes back as a batch of one: unwrap it so the API returns one prediction.
-    return head + f"    out = {call}\n" + _UNWRAP_ONE + "\n" + _TO_PLAIN
-
+_MODEL_KEYS = ("model", "estimator", "clf", "classifier", "regressor", "pipeline", "pipe", "net", "best_estimator")
 
 _UNWRAP_ONE = '''\
     if hasattr(out, "__len__") and not isinstance(out, (str, bytes, dict)) and len(out) == 1:
         out = out[0]'''
 
+_FORMS = {
+    "adaptive": _ADAPT,                       # dict -> DataFrame, numbers -> 2D array, anything else -> [x]
+    "raw": "    arg = x",                      # the single item exactly as sent
+    "batch1": "    arg = [x]",                 # a batch holding one item (a dict of records, say)
+}
+
+
+def _method_body(method: str, form: str, pre: int = 0) -> str:
+    """predict() calling `method` on self._model with the input shaped as `form`; `pre` transformers run first."""
+    call = f"self._model({{a}})" if method == "__call__" else f"self._model.{method}({{a}})"
+    lines = ["def predict(self, x):", _FORMS[form]]
+    if pre:
+        lines.append("    for step in self._pre:\n        arg = step.transform(arg)")
+    lines.append("    out = " + call.format(a="arg"))
+    return "\n".join(lines) + "\n" + _UNWRAP_ONE + "\n" + _TO_PLAIN
+
+
+def _bundle(meta: ArtifactMetadata) -> tuple[object, list, list[str]] | None:
+    """(key of the model, keys of transformers to run first, its entry points) for a dict/list bundle, or None."""
+    info = meta.raw_facts.get("container") or {}
+    entries: dict = info.get("entries") or {}
+    if not entries:
+        return None
+    if info.get("type") in ("list", "tuple"):      # JSON turned the positions into strings
+        entries = {int(k): v for k, v in entries.items()}
+    predictors = [k for k, v in entries.items() if "predict" in v["methods"]]
+    others = [k for k, v in entries.items() if "predict" not in v["methods"] and "transform" in v["methods"]]
+    if len(predictors) == 1:
+        key = predictors[0]
+    elif len(predictors) > 1:
+        named = [k for k in predictors if str(k).lower() in _MODEL_KEYS]
+        if len(named) != 1:
+            return None                       # two models: which one is not for us to guess
+        key = named[0]
+    elif len(entries) == 1:
+        key = next(iter(entries))
+    else:
+        return None
+    pre = [k for k in others if k != key]
+    return key, pre, entries[key]["methods"]
+
 
 def ladder(meta: ArtifactMetadata, artifact_dest: str, *, exclude: GeneratedCode | None = None) -> list[GeneratedCode]:
-    """Ordered candidate code for an artifact, loaded as a pickle/joblib. Empty when it is not one."""
+    """Ordered candidate code for an artifact, loaded as a pickle/joblib. Empty when it is not one,
+    or when the loaded object has no entry point to call."""
     fmt = str(meta.raw_facts.get("format") or "")
     if fmt not in ("pickle", "joblib") or meta.raw_facts.get("deserialization_skipped"):
         return []
-    known = [m for m in meta.raw_facts.get("methods") or []]
+    path = artifact_dest
+    pickle_load = _LOAD_PICKLE.format(path=path)
+    pre_keys: list = []
+    if meta.raw_facts.get("container"):
+        picked = _bundle(meta)
+        if picked is None:
+            return []
+        key, pre_keys, known = picked
+        load = pickle_load + "\n    bundle = self._model\n" + f"    self._model = bundle[{key!r}]"
+        if pre_keys:
+            load += "\n    self._pre = [" + ", ".join(f"bundle[{k!r}]" for k in pre_keys) + "]"
+        params = {}
+    else:
+        known = list(meta.raw_facts.get("methods") or [])
+        if "methods" in meta.raw_facts and not known:
+            return []                         # it loaded, and nothing on it can be called
+        load = pickle_load
+        params = meta.raw_facts.get("method_params") or {}
     methods = [m for m in _ENTRY_ORDER if m in known] or list(_ENTRY_ORDER)
-    load = _LOAD_PICKLE.format(path=artifact_dest)
-    params = meta.raw_facts.get("method_params") or {}
     out: list[GeneratedCode] = []
     for method in methods:
         # sklearn-style entry points take a batch; a callable, an encoder, or a parameter named
         # like a single item (text, sentence, query) takes one item as it is.
         first = (params.get(method) or [""])[0].lower()
         single = method in ("__call__", "encode") or first in _SINGLE_ITEM_NAMES
-        for adaptive in ((False, True) if single else (True, False)):
-            body = _method_body(method, adaptive)
+        for form in (("raw", "adaptive", "batch1") if single else ("adaptive", "raw", "batch1")):
+            body = _method_body(method, form, pre=len(pre_keys))
             code = GeneratedCode(load_body=load, predict_body=body, raw=f"{load}\n\n{body}")
             if exclude is None or code.predict_body != exclude.predict_body:
                 out.append(code)

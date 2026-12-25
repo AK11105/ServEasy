@@ -204,8 +204,9 @@ if fmt in _UNSAFE_FORMATS and _verdict == "dangerous" and not allow_dangerous:
         "layer": "structural",
         "error": "pickle imports " + ", ".join(_scan["dangerous"][:5]) + " - refusing to load it",
     }})
-elif fmt in _UNSAFE_FORMATS and _verdict == "known" and raw["artifact_size_mb"] <= _SIZE_LIMIT_MB:
-    # Everything it imports is a known ML library class: load without asking.
+elif fmt in _UNSAFE_FORMATS and _verdict == "known":
+    # Everything it imports is a known ML library class: load without asking, whatever its size
+    # (a large forest is still just a forest; the size limit below is for files we know nothing about).
     raw["inspection_mode"] = "loaded"
     raw["deserialization_skipped"] = False
     raw["auto_allowed"] = True

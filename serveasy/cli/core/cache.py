@@ -11,7 +11,7 @@ import json
 import os
 from pathlib import Path
 
-INSPECT_VERSION = "3"          # bump when the inspector's output shape changes
+INSPECT_VERSION = "4"          # bump when the inspector's output shape changes
 PROMPT_VERSION = "1"           # bump when the generation prompt changes
 ENABLED = os.environ.get("SERVEASY_CACHE", "1") != "0"   # SERVEASY_CACHE=0 turns both caches off
 

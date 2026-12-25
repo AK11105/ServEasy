@@ -70,3 +70,48 @@ def candidates_for(model_dir: str | Path) -> tuple[list[GeneratedCode], str]:
     if not found:
         return [], f"no template or candidate fits a {meta.framework} artifact"
     return found, f"{len(found)} candidate(s) built from the {meta.framework} artifact"
+
+
+# ── reading the outcome of a failed validation ─────────────────────────────────────────────────
+def brief(error: str | None) -> str:
+    """One line for a traceback: the exception, and the function of definition.py it came from."""
+    lines = [l for l in (error or "").strip().splitlines() if l.strip()]
+    if not lines:
+        return "unknown error"
+    exc = lines[-1].strip()
+    where = None
+    for l in lines:
+        m = re.search(r'definition\.py", line (\d+), in (\w+)', l)
+        if m:
+            where = f"{m.group(2)}() line {m.group(1)}"
+    return f"{exc}" + (f"  [in {where}]" if where else "")
+
+
+def failed_in_load(error: str | None) -> bool:
+    """True when the traceback shows the failure inside load(): every candidate shares that load(), so
+    trying another predict() body cannot help."""
+    return bool(re.search(r'definition\.py", line \d+, in load\b', error or ""))
+
+
+_READABLE_FORMATS = ("pickle", "joblib", "onnx", "pytorch", "safetensors", "xgboost_native", "lightgbm_native",
+                     "catboost_native", "keras")
+
+
+def why_unreadable(meta, artifact_path: str) -> str | None:
+    """Why this is not a model that can be served, or None. Only for what is certainly broken: an empty
+    file or folder, or a file in a model format that cannot be read. A readable file in a format with
+    no template is not refused: it gets a scaffold the user finishes."""
+    rf = meta.raw_facts or {}
+    if rf.get("deserialization_skipped") or rf.get("blocked"):
+        return None
+    p = Path(artifact_path)
+    if p.is_file() and p.stat().st_size == 0:
+        return "the file is empty"
+    if p.is_dir() and not any(p.iterdir()):
+        return "the folder is empty"
+    fw = str(meta.framework) if meta.framework is not None else "unknown"
+    if fw in ("unknown", "None", ""):
+        errors = [e for e in rf.get("errors", []) if e.get("layer") != "structural"]
+        if errors and rf.get("format") in _READABLE_FORMATS:
+            return f"it is not a readable {rf.get('format')} file ({str(errors[0].get('error'))[:200]})"
+    return None

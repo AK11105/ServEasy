@@ -280,7 +280,7 @@ def write_scaffold(
 
     definition_path = dest_dir / "definition.py"
     definition_path.write_text(source, encoding="utf-8")
-    deploy_metadata.write(dest_dir, deploy_metadata.build(meta, answers, dest_artifact, "scaffold"))
+    deploy_metadata.write(dest_dir, deploy_metadata.build(meta, answers, dest_artifact, "scaffold", validated=False))
 
     routing_target = _write_routing(routing_path, answers.name, answers.version, answers.routing)
 

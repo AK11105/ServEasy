@@ -400,7 +400,7 @@ except Exception as e:
 | Size | Inspection mode | Behavior |
 |---|---|---|
 | ≤ 100 MB | `loaded` | Full inspection allowed. Pickle gate still applies. |
-| 100 MB – 1 GB | `structural` | Metadata and structural only. No model loading. |
+| 100 MB – 1 GB | `structural` | Metadata and structural only. No model loading, except a pickle whose static scan found only known ML library imports: it loads at any size (moonshot: real forests exceed 100 MB). |
 | > 1 GB | `metadata` | No deserialization. Deployment-spec workflow required. |
 
 `inspection_mode` is attached to every `RawFacts` output. Pickle artifacts in `loaded` mode still require the safety gate — size alone is not sufficient to permit deserialization.

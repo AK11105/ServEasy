@@ -195,10 +195,9 @@
       if (f === "bin45") f = "mine";
       if (f === "bin") f = "mine";
       if (f === "known") {
-        if (big) { cls = "ok"; t = "<b>Not deserialized.</b> Pickle files over 100 MB are never loaded during inspection. The static scan still reads the file and the facts come from it."; }
-        else { cls = "ok"; t = "<b>Loaded without asking.</b> A static scan found that the file imports only well-known ML library classes, so <code>deploy</code> loads it to read the details, in a separate process. No flag needed."; }
+        cls = "ok"; t = "<b>Loaded without asking.</b> A static scan found that the file imports only well-known ML library classes, so <code>deploy</code> loads it to read the details, in a separate process. No flag needed" + (big ? ", and its size does not matter: a large forest is still just a forest." : ".");
       } else if (f === "mine") {
-        if (big) { cls = "ok"; t = "<b>Not deserialized.</b> Over 100 MB is never loaded for inspection. The scan result is used instead and the deployment is marked not validated."; }
+        if (big) { cls = "ok"; t = "<b>Not deserialized.</b> A file you wrote that is over 100 MB is never loaded for inspection, even with a flag. The scan result is used instead and the deployment is marked not validated."; }
         else if (allow) { cls = "warn"; t = "<b>Deserialized</b>, because " + why + ". The file imports code that is not a known ML library, so loading it runs that code. Only do this for files you trust."; }
         else if (tty) { cls = "warn"; t = "<b>You are asked first</b> (default: no). The file imports code that is not a known ML library. If you say no, <code>deploy</code> uses the static scan and the template, and marks the deployment <em>not validated</em>."; }
         else { cls = "ok"; t = "<b>Not deserialized.</b> Without a terminal and without <code>--allow-load</code> the file is not loaded. <code>deploy</code> uses the static scan and marks the deployment not validated. This also applies to a file with an unrecognised extension, which is scanned like any pickle."; }
