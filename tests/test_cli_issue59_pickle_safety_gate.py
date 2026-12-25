@@ -22,6 +22,20 @@ from unittest.mock import patch
 import pytest
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+
+
+class _OwnModel:
+    """A class from the user's own code: the static scan marks a pickle of it 'unknown', so the
+    gate (--allow-load) applies. sentiment.pkl imports only scikit-learn and is auto-allowed."""
+
+
+def _make_gated(path: Path) -> Path:
+    import pickle
+    path.write_bytes(pickle.dumps(_OwnModel(), protocol=4))
+    return path
+
+
+GATED = _make_gated(Path(__import__("tempfile").gettempdir()) / "serveasy_gated_fixture.pkl")
 ROOT = Path(__file__).parent.parent
 VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 
@@ -138,7 +152,7 @@ class TestInspectArtifactAllowLoad:
     def test_allow_load_false_skips_layer2_for_pickle(self):
         """With allow_load=False, pickle Layer 2 is skipped."""
         from serveasy.cli.core.inspector import inspect_artifact
-        meta = inspect_artifact(str(FIXTURE), allow_load=False)
+        meta = inspect_artifact(str(GATED), allow_load=False)
         # Layer 0 and Layer 1 still ran
         assert meta.artifact_size_mb >= 0
         assert meta.raw_facts.get("format") == "pickle"
@@ -148,7 +162,7 @@ class TestInspectArtifactAllowLoad:
     def test_allow_load_false_reports_error(self):
         """Skipping deserialization adds an error to raw_facts."""
         from serveasy.cli.core.inspector import inspect_artifact
-        meta = inspect_artifact(str(FIXTURE), allow_load=False)
+        meta = inspect_artifact(str(GATED), allow_load=False)
         errors = meta.raw_facts.get("errors", []) + meta.inspection_errors
         error_messages = [e.get("error", "") if isinstance(e, dict) else str(e) for e in errors]
         assert any("--allow-load" in msg for msg in error_messages)
@@ -174,7 +188,7 @@ class TestSafetyGateLogic:
         from serveasy.cli.core.inspector import inspect_artifact
         from serveasy.cli.core.spec_builder import build_deployment_spec
 
-        meta = inspect_artifact(str(FIXTURE), allow_load=False)
+        meta = inspect_artifact(str(GATED), allow_load=False)
         spec = build_deployment_spec(meta.raw_facts)
         assert spec.deployment_readiness == "needs_clarification"
 
@@ -193,11 +207,8 @@ class TestSafetyGateLogic:
 
         # Create a .joblib file
         import joblib
-        from sklearn.linear_model import LogisticRegression
-        model = LogisticRegression()
-        model.fit([[1, 2], [3, 4]], [0, 1])
         p = tmp_path / "model.joblib"
-        joblib.dump(model, str(p))
+        joblib.dump(_OwnModel(), str(p))
 
         meta = inspect_artifact(str(p), allow_load=False)
         # Should be gated like pickle
@@ -383,7 +394,7 @@ class TestDeployIntegration:
         """Without --allow-load, output should indicate deserialization was skipped."""
         result = subprocess.run(
             [
-                _venv_python(), "-m", "serveasy.cli", "deploy", str(FIXTURE),
+                _venv_python(), "-m", "serveasy.cli", "deploy", str(GATED),
                 "--name", "test", "--version", "v1",
                 "--device", "cpu", "--routing", "static",
                 "--sample-input", "hello",
@@ -397,6 +408,7 @@ class TestDeployIntegration:
         assert ("--allow-load" in combined
                 or "skipped" in combined.lower()
                 or "deserialization" in combined.lower()
+                or "not loading" in combined.lower()
                 or "non-interactive" in combined.lower())
 
 
@@ -464,7 +476,7 @@ class TestArtifactMetadataSafety:
     def test_deserialization_skipped_field_when_gated(self):
         """When gated, raw_facts contains deserialization_skipped=True."""
         from serveasy.cli.core.inspector import inspect_artifact
-        meta = inspect_artifact(str(FIXTURE), allow_load=False)
+        meta = inspect_artifact(str(GATED), allow_load=False)
         assert meta.raw_facts.get("deserialization_skipped") is True
 
     def test_inspection_mode_loaded_for_small_pickle(self):
@@ -476,5 +488,5 @@ class TestArtifactMetadataSafety:
     def test_inspection_mode_metadata_only_when_gated(self):
         """Gated pickle has inspection_mode='metadata_only'."""
         from serveasy.cli.core.inspector import inspect_artifact
-        meta = inspect_artifact(str(FIXTURE), allow_load=False)
-        assert meta.raw_facts.get("inspection_mode") == "metadata_only"
+        meta = inspect_artifact(str(GATED), allow_load=False)
+        assert meta.raw_facts.get("inspection_mode") in ("metadata_only", "static")

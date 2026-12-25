@@ -121,6 +121,8 @@ cat features.json | serveasy deploy ./m.pkl --sample-input -</code></pre>
 <li data-claim="cli.validate.subprocess">Like <code>deploy</code>, it runs the definition to test it, in a separate process.</li>
 </ul>
 
+<p data-claim="cli.cache">Inspection results and LLM-generated code are cached in <code>~/.cache/serveasy</code>, keyed by the artifact's SHA-256 (plus the flags, prompt and model). Deploying the same file again does not re-inspect it or call the LLM again; changing the file, a flag or the prompt invalidates the entry. A load that needed <code>--allow-dangerous</code> is never cached. Delete the folder to clear it.</p>
+
 <h2 id="deploy-yaml">init and deploy.yaml</h2>
 <p><code>serveasy init model.pkl</code> inspects the artifact (without loading anything it should not) and writes a <code>deploy.yaml</code> with the name, next free version, device, routing and a sample input it could infer. Edit it, commit it, then run <code>serveasy deploy</code> with no arguments. It will not overwrite an existing file without <code>--force</code>. The keys are checked: an unknown key or a wrong value is an error that names it.</p>
 <pre><code>artifact: "/data/models/sentiment.pkl"

@@ -663,19 +663,29 @@ def inspect_artifact(
     if not os.path.exists(abs_path):
         raise FileNotFoundError(f"Artifact not found: {abs_path}")
 
-    script = _INSPECT_SCRIPT.format(
-        path=abs_path, framework_hint=framework_hint, allow_load=allow_load, allow_dangerous=allow_dangerous,
-    )
-    result = subprocess.run(
-        [sys.executable, "-c", script],
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    if result.returncode != 0:
-        raise ValueError(f"Inspection failed:\n{result.stderr.strip()}")
+    from serveasy.cli.core import cache
 
-    data = json.loads(result.stdout)
+    ckey = cache.key(cache.INSPECT_VERSION, cache.artifact_hash(abs_path), framework_hint, allow_load, allow_dangerous, sys.version_info[:2])
+    data = None if allow_dangerous else cache.get("inspect", ckey)   # a dangerous load is never replayed from cache
+    if data is None:
+        script = _INSPECT_SCRIPT.format(
+            path=abs_path, framework_hint=framework_hint, allow_load=allow_load, allow_dangerous=allow_dangerous,
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if result.returncode != 0:
+            raise ValueError(f"Inspection failed:\n{result.stderr.strip()}")
+
+        data = json.loads(result.stdout)
+        if not allow_dangerous:
+            cache.put("inspect", ckey, data)
+    else:
+        data["artifact_path"] = abs_path
+        data = json.loads(json.dumps(data))
 
     # --- Issue #56: wrap interpreted fields in FieldValue with provenance ---
     raw_confidence = data.pop("confidence", "low")

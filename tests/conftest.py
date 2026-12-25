@@ -54,3 +54,19 @@ def _cli_tests_write_to_tmp_models(request, tmp_path, monkeypatch):
     so they never leave files in the developer's ./models."""
     if request.node.fspath.basename.startswith("test_cli"):
         monkeypatch.setenv("MODELS_DIR", str(tmp_path / "models"))
+
+
+@pytest.fixture(autouse=True)
+def _cli_cache_off(request, tmp_path, monkeypatch):
+    """The CLI caches inspection and generation in ~/.cache/serveasy. Tests must neither read
+    nor write the developer's real cache; tests that exercise the cache mark themselves."""
+    try:
+        from serveasy.cli.core import cache
+    except Exception:
+        yield
+        return
+    if request.node.get_closest_marker("uses_cache"):
+        monkeypatch.setattr(cache, "cache_dir", lambda: tmp_path / "cli-cache")
+    else:
+        monkeypatch.setattr(cache, "ENABLED", False)
+    yield

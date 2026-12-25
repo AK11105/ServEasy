@@ -1644,6 +1644,21 @@ def _():
     assert "Loki" in src("deploy/grafana/provisioning/datasources/loki.yml")
 
 
+@claim("cli.cache", "Inspection results and LLM-generated code are cached under ~/.cache/serveasy by the artifact's SHA-256; a changed file, flag, prompt or model is a miss, and loads that needed --allow-dangerous are never cached")
+def _():
+    from serveasy.cli.core import cache
+    d = TMP / "cache1"
+    d.mkdir()
+    a = d / "a.bin"
+    a.write_bytes(b"1")
+    h1 = cache.artifact_hash(a)
+    a.write_bytes(b"2")
+    assert cache.artifact_hash(a) != h1 and len(h1) == 64
+    assert cache.cache_dir().parts[-2:] == (".cache", "serveasy")
+    assert "cache.get(\"inspect\"" in src("serveasy/cli/core/inspector.py") and "allow_dangerous else cache.get" in src("serveasy/cli/core/inspector.py")
+    assert 'cache.get("generate"' in src("serveasy/cli/core/agent.py")
+
+
 @claim("ops.tests", "Tests live in tests/ and pytest is configured in pyproject.toml")
 def _():
     assert (REPO / "tests").is_dir() and "[tool.pytest.ini_options]" in src("pyproject.toml")

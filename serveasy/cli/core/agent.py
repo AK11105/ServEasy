@@ -262,13 +262,22 @@ def generate(
     client = Groq(api_key=os.environ["GROQ_API_KEY"])
     chosen_model = model or os.environ.get("SERVEASY_LLM_MODEL", _DEFAULT_MODEL)
 
+    from serveasy.cli.core import cache
+
+    user_prompt = _build_user_prompt(meta, artifact_dest, sample_input=sample_input)
+    ckey = cache.key(cache.PROMPT_VERSION, _artifact_key(meta), chosen_model, _SYSTEM_PROMPT, user_prompt)
+    hit = cache.get("generate", ckey)
+    if hit:
+        print("\n[Using cached generated code for this artifact and prompt]")
+        return GeneratedCode(load_body=hit["load_body"], predict_body=hit["predict_body"], raw=hit["raw"])
+
     print(f"\n[Generating load() and predict() via Groq ({chosen_model})...]")
 
     response = client.chat.completions.create(
         model=chosen_model,
         messages=[
             {"role": "system", "content": _SYSTEM_PROMPT},
-            {"role": "user", "content": _build_user_prompt(meta, artifact_dest, sample_input=sample_input)},
+            {"role": "user", "content": user_prompt},
         ],
         temperature=0.1,
         max_tokens=512,
@@ -276,5 +285,15 @@ def generate(
 
     raw = response.choices[0].message.content.strip()
     load_body, predict_body = _parse_methods(raw)
+    cache.put("generate", ckey, {"load_body": load_body, "predict_body": predict_body, "raw": raw})
 
     return GeneratedCode(load_body=load_body, predict_body=predict_body, raw=raw)
+
+
+def _artifact_key(meta: ArtifactMetadata) -> str:
+    from serveasy.cli.core import cache
+
+    try:
+        return cache.artifact_hash(meta.artifact_path)
+    except OSError:
+        return "unhashable"
