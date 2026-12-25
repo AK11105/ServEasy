@@ -31,6 +31,11 @@ class JobStore(ABC):
         self, job_id: UUID, error_types: str, error_message: str, finished_at: datetime
     ) -> None: ...
 
+    async def count_by_status(self) -> dict[tuple[str, str, str], int]:
+        """Jobs grouped by (model, version, status). Feeds the queue-depth and job metrics.
+        Stores that cannot count return an empty mapping."""
+        return {}
+
     @abstractmethod
     async def reap_stuck(self, before: datetime) -> int:
         """Mark RUNNING jobs started before `before` as FAILED. Returns count reaped."""

@@ -81,12 +81,18 @@ def get_gpu_executor() -> InferenceExecutor:
     return InferenceExecutor(device="gpu", max_workers=workers)
 
 
+def _device_lookup(model: str, version: str):
+    from serveasy.services.deploy_metadata import device_for
+    return device_for(model, version)
+
+
 @lru_cache
 def get_execution_policy() -> ExecutionPolicy:
     return ExecutionPolicy(
         executors={"cpu": get_cpu_executor(), "gpu": get_gpu_executor()},
         policy=EXECUTION_POLICY,
         default=DEFAULT_EXECUTOR,
+        device_lookup=_device_lookup,
     )
 
 

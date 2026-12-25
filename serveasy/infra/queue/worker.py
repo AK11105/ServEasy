@@ -16,19 +16,29 @@ _events = get_logger(__name__)
 _COMPONENT = "AsyncWorker"
 
 
+async def _tenant_of(job_service, uid) -> str:
+    try:
+        return (await job_service.get_job(uid)).tenant_id or "unknown"
+    except Exception:
+        return "unknown"
+
+
 async def run_inference(ctx: dict, job_id: str, model: str, version: str, payload: Any) -> None:
     from uuid import UUID
+    from serveasy.core.metrics import observe_inference
     job_service = ctx["job_service"]
     registry = ctx["registry"]
 
     uid = UUID(job_id)
+    tenant = await _tenant_of(job_service, uid)
     await job_service.mark_running(uid)
     _events.info(event="AsyncJobStarted", component=_COMPONENT, job_id=job_id)
     start = time.time()
     try:
         registry.refresh_if_changed(model, version)
         pipeline = registry.get(model, version)
-        result = pipeline.run(payload)
+        with observe_inference(model, version, tenant, ctx.get("tracer"), f"worker:{model}:{version}"):
+            result = pipeline.run(payload)
         await job_service.mark_succeeded(uid, result)
         _events.info(
             event="AsyncJobCompleted", component=_COMPONENT,
@@ -48,17 +58,20 @@ async def run_batch_inference(
     ctx: dict, job_id: str, model: str, version: str, payloads: list
 ) -> None:
     from uuid import UUID
+    from serveasy.core.metrics import observe_inference
     job_service = ctx["job_service"]
     registry = ctx["registry"]
 
     uid = UUID(job_id)
+    tenant = await _tenant_of(job_service, uid)
     await job_service.mark_running(uid)
     _events.info(event="AsyncJobStarted", component=_COMPONENT, job_id=job_id)
     start = time.time()
     try:
         registry.refresh_if_changed(model, version)
         pipeline = registry.get(model, version)
-        result = pipeline.run_batch(payloads)
+        with observe_inference(model, version, tenant, ctx.get("tracer"), f"worker-batch:{model}:{version}"):
+            result = pipeline.run_batch(payloads)
         await job_service.mark_succeeded(uid, result)
         _events.info(
             event="AsyncJobCompleted", component=_COMPONENT,
@@ -98,6 +111,16 @@ async def startup(ctx: dict) -> None:
         store = SQLiteJobStore()
 
     ctx["job_service"] = JobService(store)
+
+    from serveasy.core.tracing import get_tracer
+    ctx["tracer"] = get_tracer()
+
+    # The worker is its own process, so it serves its own /metrics when asked to.
+    port = os.environ.get("WORKER_METRICS_PORT", "").strip()
+    if port:
+        from prometheus_client import start_http_server
+        from serveasy.core.metrics import REGISTRY
+        start_http_server(int(port), registry=REGISTRY)
 
 
 async def shutdown(ctx: dict) -> None:

@@ -361,6 +361,7 @@ def run_deploy(
             artifact_path,
             load_body=passing_code.load_body,
             predict_body=passing_code.predict_body,
+            generated_by="llm" if used_llm else "template",
         )
     except Exception as e:
         console.print(f"[red]Error writing files:[/red] {e}")

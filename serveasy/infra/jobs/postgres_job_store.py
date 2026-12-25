@@ -174,6 +174,14 @@ class PostgresJobStore(JobStore):
     async def close(self) -> None:
         await self._pool.close()
 
+    async def count_by_status(self) -> dict:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT model_name, model_version, status, COUNT(*) AS n FROM jobs "
+                "GROUP BY model_name, model_version, status"
+            )
+        return {(r["model_name"], r["model_version"], r["status"]): r["n"] for r in rows}
+
     async def reap_stuck(self, before: datetime) -> int:
         """Mark RUNNING jobs whose started_at is before `before` as FAILED."""
         async with self._pool.acquire() as conn:

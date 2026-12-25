@@ -274,6 +274,23 @@ class ModelRegistry:
                 logger.error("registry: failed to load %s:%s — %s", key[0], key[1], exc)
                 self._failed_keys.add(key)
 
+    def rescan(self) -> dict:
+        """
+        Look at models_dir again: register models deployed since startup and reload any whose
+        definition.py changed on disk. Returns {"added": [...], "reloaded": [...]} as "name:version".
+        """
+        added, reloaded = [], []
+        on_disk = sorted(self._models_dir.glob("*/*/definition.py")) if self._models_dir.is_dir() else []
+        for definition_file in on_disk:
+            key = (definition_file.parent.parent.name, definition_file.parent.name)
+            label = f"{key[0]}:{key[1]}"
+            if key not in self._definitions or key not in self._sources:
+                if self._refresh_definition(key) and key in self._definitions:
+                    added.append(label)
+            elif self.refresh_if_changed(*key):
+                reloaded.append(label)
+        return {"added": added, "reloaded": reloaded}
+
     def is_ready(self) -> bool:
         required = set(self._definitions) - self._failed_keys
         return all(key in self._pipelines for key in required)

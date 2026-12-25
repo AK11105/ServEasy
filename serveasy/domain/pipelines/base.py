@@ -4,6 +4,7 @@ from serveasy.domain.models.base import BaseModel
 from serveasy.domain.processing.pre import BasePreprocessor
 from serveasy.domain.processing.post import BasePostprocessor
 from serveasy.domain.validation.base import BaseValidator, NoOpValidator
+from serveasy.core.binary import decode_bytes, encode_bytes
 
 
 class InferencePipeline:
@@ -29,10 +30,12 @@ class InferencePipeline:
         self.validator = validator or NoOpValidator()
 
     def run(self, raw_input: Any) -> Any:
+        # {"_bytes": base64} in, bytes out as the same envelope (see serveasy.core.binary)
+        raw_input = decode_bytes(raw_input)
         model_input = self.preprocessor.transform(raw_input)
         self.validator.validate(model_input)
         model_output = self.model.predict(model_input)
-        return self.postprocessor.transform(model_output)
+        return encode_bytes(self.postprocessor.transform(model_output))
 
     def run_batch(self, raw_inputs) -> list:
         """Default batch: sequential run. Override for optimised batching."""

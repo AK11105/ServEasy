@@ -9,6 +9,7 @@ from serveasy.config.paths import models_dir
 from serveasy.cli.core.inspector import ArtifactMetadata
 from serveasy.cli.core.prompts import DeployAnswers
 from serveasy.cli.core.validator import build_definition_source
+from serveasy.services import deploy_metadata
 
 _ROUTING_PATH = Path("serveasy/config/routing.py")
 
@@ -143,6 +144,7 @@ def write_deployment(
     *,
     models_root: str | None = None,
     routing_path: Path | None = None,
+    generated_by: str = "template",
 ) -> None:
     """
     Write all deployment files:
@@ -178,11 +180,13 @@ def write_deployment(
 
     definition_path = dest_dir / "definition.py"
     definition_path.write_text(source, encoding="utf-8")
+    deploy_metadata.write(dest_dir, deploy_metadata.build(meta, answers, dest_artifact, generated_by))
 
     routing_target = _write_routing(routing_path, answers.name, answers.version, answers.routing)
 
     print(f"\nDone. Written:")
     print(f"  {dest_dir}/definition.py")
+    print(f"  {dest_dir}/{deploy_metadata.FILE}")
     print(f"  {dest_dir}/{artifact_filename}")
     print(f"  {routing_target}  [updated]")
     print(f"\nA running server picks the model up on its first request (no restart needed).")
@@ -265,6 +269,7 @@ def write_scaffold(
 
     definition_path = dest_dir / "definition.py"
     definition_path.write_text(source, encoding="utf-8")
+    deploy_metadata.write(dest_dir, deploy_metadata.build(meta, answers, dest_artifact, "scaffold"))
 
     routing_target = _write_routing(routing_path, answers.name, answers.version, answers.routing)
 

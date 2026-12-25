@@ -1,6 +1,10 @@
 """
 Admin routes — hot-reload and memory management.
 
+POST /admin/reload
+    Rescans the models folder: registers models deployed since startup and reloads any whose
+    definition.py changed. Requires admin scope.
+
 POST /admin/models/{name}/{version}/reload
     Evicts the cached pipeline and rebuilds it from its definition.
     Requires admin scope.
@@ -16,6 +20,19 @@ from serveasy.domain.registry.registry import ModelRegistry, ModelNotFoundError
 from serveasy.security.permissions import require_scope
 
 router = APIRouter(prefix="/admin")
+
+
+@router.post("/reload")
+def reload_all(
+    http_request: Request,
+    registry: ModelRegistry = Depends(get_registry),
+):
+    try:
+        require_scope(http_request.state.identity, "admin")
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+
+    return {"reloaded": True, **registry.rescan()}
 
 
 @router.post("/models/{name}/{version}/reload")

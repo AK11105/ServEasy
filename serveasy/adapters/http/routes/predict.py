@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 
 from serveasy.adapters.http.schemas import PredictRequest, PredictResponse
-from serveasy.services import PredictionError, PredictionService, InferenceExecutionError
+from serveasy.services import (
+    PredictionError, PredictionService, InferenceExecutionError, InferenceTimeoutError,
+)
 from serveasy.adapters.http.deps import get_prediction_service
 from serveasy.security.permissions import require_scope
 
@@ -29,6 +31,8 @@ async def predict(
             tenant_id=http_request.state.identity.tenant_id,
         )
         return PredictResponse(result=result)
+    except InferenceTimeoutError as e:
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(e))
     except InferenceExecutionError as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

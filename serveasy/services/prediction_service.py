@@ -33,6 +33,10 @@ class InferenceExecutionError(PredictionError):
     pass
 
 
+class InferenceTimeoutError(InferenceExecutionError):
+    """The model did not answer within its time budget (HTTP 504, not a server fault)."""
+
+
 def _resolve_timeout(model_name: str, version: str, request_timeout: float | None) -> float | None:
     if request_timeout is not None:
         return request_timeout
@@ -136,7 +140,7 @@ class PredictionService:
                     request_id=request_id, job_id=str(job_id), model_id=model_name,
                     version=version, tenant_id=tenant_id, error_type=type(e).__name__, status="failed",
                 )
-                raise InferenceExecutionError(str(e)) from e
+                raise InferenceTimeoutError(str(e)) from e
 
             except ValidationError as e:
                 INFERENCE_ERRORS.labels(model_name, version, "invalid_input", tenant_id).inc()
@@ -252,7 +256,7 @@ class PredictionService:
                 request_id=request_id, job_id=str(job_id), model_id=model_name,
                 version=version, tenant_id=tenant_id, error_type=type(e).__name__, status="failed",
             )
-            raise InferenceExecutionError(str(e)) from e
+            raise InferenceTimeoutError(str(e)) from e
 
         except ValidationError as e:
             INFERENCE_ERRORS.labels(model_name, version, "invalid_input", tenant_id).inc()

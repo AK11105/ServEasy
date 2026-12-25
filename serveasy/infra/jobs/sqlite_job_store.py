@@ -185,6 +185,15 @@ class SQLiteJobStore(JobStore):
             conn.commit()
             return cur.rowcount
 
+    def _sync_count_by_status(self) -> dict:
+        with self._lock:
+            conn = self._connect()
+            rows = conn.execute(
+                "SELECT model_name, model_version, status, COUNT(*) AS n FROM jobs "
+                "GROUP BY model_name, model_version, status"
+            ).fetchall()
+        return {(r["model_name"], r["model_version"], r["status"]): r["n"] for r in rows}
+
     # ------------------------------------------------------------------
     # Async interface
     # ------------------------------------------------------------------
@@ -224,3 +233,6 @@ class SQLiteJobStore(JobStore):
 
     async def reap_stuck(self, before: datetime) -> int:
         return await self._run(self._sync_reap_stuck, before)
+
+    async def count_by_status(self) -> dict:
+        return await self._run(self._sync_count_by_status)

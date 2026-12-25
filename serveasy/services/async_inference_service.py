@@ -8,6 +8,7 @@ from serveasy.services.prediction_service import PredictionService
 from serveasy.services.job_service import JobService
 from serveasy.domain.jobs.job import Job
 from serveasy.core.logging import get_logger
+from serveasy.core.metrics import observe_inference
 
 _UNKNOWN_TENANT = "unknown"
 _COMPONENT = "AsyncInferenceService"
@@ -75,10 +76,11 @@ class AsyncInferenceService:
         logger.info(event="AsyncJobStarted", component=_COMPONENT, job_id=str(job_id))
         start = time.time()
         try:
-            loop = asyncio.get_event_loop()
-            result = await loop.run_in_executor(
-                executor._executor, lambda: registry.get(model, version).run(payload)
-            )
+            loop = asyncio.get_running_loop()
+            with observe_inference(model, version, tenant_id, self._service._tracer, f"async:{model}:{version}"):
+                result = await loop.run_in_executor(
+                    executor._executor, lambda: registry.get(model, version).run(payload)
+                )
             await job_service.mark_succeeded(job_id, result)
             logger.info(
                 event="AsyncJobCompleted", component=_COMPONENT,
@@ -107,10 +109,11 @@ class AsyncInferenceService:
         logger.info(event="AsyncJobStarted", component=_COMPONENT, job_id=str(job_id))
         start = time.time()
         try:
-            loop = asyncio.get_event_loop()
-            result = await loop.run_in_executor(
-                executor._executor, lambda: registry.get(model, version).run_batch(payloads)
-            )
+            loop = asyncio.get_running_loop()
+            with observe_inference(model, version, tenant_id, self._service._tracer, f"async-batch:{model}:{version}"):
+                result = await loop.run_in_executor(
+                    executor._executor, lambda: registry.get(model, version).run_batch(payloads)
+                )
             await job_service.mark_succeeded(job_id, result)
             logger.info(
                 event="AsyncJobCompleted", component=_COMPONENT,

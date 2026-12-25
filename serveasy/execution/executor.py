@@ -33,6 +33,9 @@ class InferenceExecutor(BaseExecutor):
             timeout = timeout_s if timeout_s is not None else self._default_timeout_s
             return future.result(timeout=timeout)
         except FuturesTimeout as e:
+            # A call still waiting in the queue is dropped. One already running cannot be
+            # interrupted (Python threads cannot be killed); it finishes and its result is discarded.
+            future.cancel()
             EXECUTOR_TIMEOUTS.labels(self.device).inc()
             raise ExecutionTimeoutError("Inference execution timed out") from e
         finally:
