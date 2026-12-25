@@ -1,5 +1,7 @@
 # Roadmap
 
+> **Status, 2026-12-25:** The v1.1 packaging, platform-extension and observability scope below was implemented on the local `moonshot` branch (not pushed or published). See `current-priorities.md` for what was verified and what was not.
+
 *Last updated: 2026-12-11. Current work order: `current-priorities.md`.*
 
 ---

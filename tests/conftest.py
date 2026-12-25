@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def _create_sentiment_pkl() -> None:

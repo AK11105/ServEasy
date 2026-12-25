@@ -1,5 +1,7 @@
 # Multi-Platform Deployment & Endpoint Exposure
 
+> **Status, 2026-12-25:** Implemented on the local `moonshot` branch: targets and adapters (`serveasy/targets/`), exposure providers (`serveasy/exposure/`), `--target` and `--mode`, `export`, `package`, `expose`, `recommend`. Adapters are tested with mocks only. See `current-priorities.md` for what was verified and what was not.
+
 ## Problem Statement
 
 The current deployment workflow ends at:

@@ -10,7 +10,7 @@ import pytest
 from serveasy.cli.core.inspector import ArtifactMetadata
 from serveasy.cli.core.validator import ValidationResult, build_definition_source, validate_pipeline
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+from conftest import FIXTURE  # one definition, in tests/conftest.py
 
 
 def _make_meta(**kwargs) -> ArtifactMetadata:

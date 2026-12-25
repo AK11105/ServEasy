@@ -1,5 +1,7 @@
 # Future Architecture
 
+> **Status, 2026-12-25:** Embedded FastAPI integration (`serveasy.embed.mount_models`), component facts and static pickle analysis from this document now exist. The rest stays deferred. See `current-priorities.md` for what was verified and what was not.
+
 > **Status:** Architectural Direction (Deferred)
 >
 > This document captures architectural directions that have emerged during the evolution of ServEasy but are intentionally excluded from the current roadmap.

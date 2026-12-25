@@ -19,7 +19,7 @@ import pytest
 # Fixtures
 # ---------------------------------------------------------------------------
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+from conftest import FIXTURE  # one definition, in tests/conftest.py
 
 
 @pytest.fixture

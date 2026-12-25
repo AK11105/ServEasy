@@ -12,7 +12,7 @@ from serveasy.cli.core import pickle_scan as ps
 from serveasy.cli.core.components import flatten_sklearn, kind_of, summarise
 from serveasy.cli.core.inspector import inspect_artifact
 
-FIXTURE = os.path.join(os.path.dirname(__file__), "fixtures", "sentiment.pkl")
+FIXTURE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "fixtures", "sentiment.pkl")
 
 
 def _custom_function(x):          # module-level so a pipeline can pickle a reference to it

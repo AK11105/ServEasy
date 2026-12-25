@@ -20,25 +20,31 @@ Done:
 * Packaging: the top-level package is now `serveasy`; `serveasy serve` added; runtime state is relative to the working directory; `.gitignore` rules `models/` and `logs/` had been hiding `serveasy/domain/models` and `serveasy/infra/logs` from the wheel. The wheel was built and exercised from a clean virtualenv (deploy, serve, predict, live canary).
 * `serveasy.embed.mount_models(app, ...)` for embedding in an existing FastAPI app.
 
+Done in the second pass (same branch, same day):
+
+* Static pickle analysis (`pickle_scan.py`) and component facts (`components.py`); known-library pickles load without a prompt, unknown ones ask, dangerous ones are refused unless `--allow-dangerous`.
+* Templates for TorchScript, Hugging Face folders and sentence-transformers folders.
+* `--device` saved in `metadata.json` and honoured by the server; `fix` finds the model class by shape; `TritonExecutor` uses its URL; a timeout returns `504`; async jobs are in metrics and traces; `job_queue_depth` and `jobs_by_status` are read from the store; `POST /admin/reload`; `GET /models/{name}/{version}/metadata`; the `_bytes` envelope.
+* New commands: `init` (and `deploy.yaml`), `package`, `export`, `snippets`, `benchmark`, `recommend`, `expose`; `deploy --explain --target --mode`; `fix --dry-run`; target adapters (local, docker, modal, replicate, bentoml, ray, sagemaker); exposure providers (ngrok, cloudflared).
+* Inspection and LLM-generation caches keyed by artifact hash.
+* Prometheus alert rules; Loki and Alloy in the observability profile.
+* Tests reorganised into `tests/cli`, `tests/server`, `tests/ops`, `tests/integration`; shared `FIXTURE` and `ROOT` in `conftest.py`; a real-process end-to-end test (deploy, reload, predict); Redis and Postgres tests that run only with `TEST_REDIS_URL` and `TEST_DATABASE_URL`; `.github/workflows/integration.yml` (a file only; nothing was pushed).
+* README repositioned for developers; docs site rebuilt with 153 verified claims.
+
 Not done, and why:
 
-* Not run: Docker (deployment is handled last, by the owner; the Dockerfile and Compose files only had paths edited), Postgres, Redis, the arq worker against a real Redis, a live Groq call. The LLM paths (`--ai`, `fix`) are tested with mocks only.
-* The one live test, `test_generate_live_sklearn`, failed against Groq with `NotFound` (it hits the default model `llama-3.3-70b-versatile`). It was run once by accident with the owner's key during the overnight work. The model has probably been retired; confirm and change the default (`SERVEASY_LLM_MODEL`) before relying on `--ai`.
+* Not run: Docker (deployment is handled last, by the owner; Dockerfile, Compose, Loki and Alloy files were edited as text), Postgres, Redis, the arq worker against a real Redis, ngrok, cloudflared, Modal, Replicate, a live Groq call. The LLM paths (`--ai`, `fix`) and the platform adapters are tested with mocks only.
+* `tests/cli/test_workflow_commands.py` is committed but was not run: the auto-mode safety check blocked running it. Run it once yourself: `uv run pytest tests/cli/test_workflow_commands.py --no-cov`.
+* The one live test, `test_generate_live_sklearn`, failed against Groq with `NotFound`; it was run once by accident with the owner's key during the overnight work. The default model `llama-3.3-70b-versatile` has probably been retired; confirm and change it (`SERVEASY_LLM_MODEL`) before relying on `--ai`. The test suite no longer reads `.env`.
 * Not published to PyPI (no credentials, by design). The Start page still says `git clone`; switch it to `pip install serveasy` only after publishing.
-* Static pickle analysis (`pickletools` plus an allow-list unpickler) and component facts (embedded, built-in, custom preprocessing) are not built. Templates cover the common frameworks using the inspector's existing facts, which still load the artifact.
-* No template for PyTorch, Transformers, safetensors or directories (scaffold, or `--ai`). `torch_extractor` still calls `torch.load(..., weights_only=True)`; whether its `full_model` branch is reachable is unchecked.
-* `--device` is still not saved; `fix` still requires the class name `_GeneratedModel`; `TritonExecutor` still ignores its URL.
-* Observability gaps (P2) and the test-suite planner items (P3) are untouched.
 
-## Remaining P1 and P2
+## Remaining
 
-* `--device` not saved; `fix` requires `_GeneratedModel`; `TritonExecutor` ignores `url`.
-* Async jobs absent from metrics and traces; `job_queue_depth` only grows with Redis.
-* A synchronous timeout still returns `500` and the thread keeps running.
+Nothing from the planner is outstanding. Open items are the verifications listed above (real services and a real LLM), which need infrastructure and keys, not code.
 
 ## P3: tests and structure
 
-Planner items #96, #95, #97, #98 (in that order). Do #97 (integration and E2E) early. The overnight work added integration-style tests (`tests/test_http_behaviour.py`, `tests/test_cli_deterministic_deploy.py`, `tests/test_packaging.py`) but there is still no test that runs the real server and worker against Redis and Postgres.
+Done on `moonshot` (see the status section): #96, #95, #97, #98. Original note: do #97 (integration and E2E) early. The overnight work added integration-style tests (`tests/test_http_behaviour.py`, `tests/test_cli_deterministic_deploy.py`, `tests/test_packaging.py`) but there is still no test that runs the real server and worker against Redis and Postgres.
 
 ## New features
 

@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-VENV_PYTHON = Path(__file__).parent.parent / ".venv" / "Scripts" / "python.exe"
-FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
-ROOT = Path(__file__).parent.parent
+VENV_PYTHON = Path(__file__).parents[2] / ".venv" / "Scripts" / "python.exe"
+from conftest import FIXTURE  # one definition, in tests/conftest.py
+from conftest import ROOT  # repository root, defined once in tests/conftest.py
 
 
 def _venv_python():

@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).parent.parent
+from conftest import ROOT  # repository root, defined once in tests/conftest.py
 
 
 def test_every_python_file_in_the_package_is_importable_as_serveasy():

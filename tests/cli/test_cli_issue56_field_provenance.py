@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+from conftest import FIXTURE  # one definition, in tests/conftest.py
 
 
 # ===========================================================================

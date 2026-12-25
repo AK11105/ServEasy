@@ -4,35 +4,29 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.136+-green.svg)](https://fastapi.tiangolo.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Task-agnostic ML inference backend. Serve a trained model (PyTorch, sklearn, ONNX or other Python code) over HTTP without changing the engine's core.
+Serve a trained model over HTTP from one command, then deploy it anywhere.
+
+```bash
+serveasy deploy ./sentiment.pkl     # inspect, write the serving code, validate, register
+serveasy serve                      # POST /predict
+```
 
 The command is `serveasy`, with `se` as a short alias. Documentation: https://ak11105.github.io/ServEasy/
 
----
-
-> Read [Known Issues](https://ak11105.github.io/ServEasy/help.html#known-issues) before using it.
-
-
-## Why ServEasy?
-
-Deploying a trained model means writing the same glue code every time: HTTP routing, job tracking, auth, rate limiting, async queues, observability. ServEasy handles that so you only write the model logic.
-
-Plug in a trained artifact. The engine handles the rest.
+> Read [Known Issues](https://ak11105.github.io/ServEasy/help.html#known-issues) before relying on it in production.
 
 ---
 
-## Key Features
+## What you get
 
-- **HTTP inference serving** — sync, batch, and async endpoints out of the box
-- **Inference Playground** — built-in web UI at `/playground` for testing predictions in-browser
-- **Deployment CLI** — `serveasy deploy` turns a scikit-learn, XGBoost, LightGBM, CatBoost, ONNX or sentence-transformers file into a served model from built-in templates (no LLM needed; `--ai` adds one for other frameworks)
-- **Embeddable** — `serveasy.embed.mount_models(app)` serves models from inside your own FastAPI app
-- **Model versioning + routing** — static, canary and A/B strategies
-- **Async job queue** — arq + Redis, or in-process when Redis is not configured
-- **Execution policy** — per-model thread pools and timeouts
-- **Authentication + scopes** — API keys, with per-tenant rate limits on `/predict` and `/models`
-- **Observability** — Prometheus metrics, structured JSON logs, optional OpenTelemetry tracing
-- **No-dependency quickstart** — SQLite and in-process jobs, no Docker required
+- **A deploy command that does not need an LLM.** `serveasy deploy` reads a scikit-learn, XGBoost, LightGBM, CatBoost, ONNX, sentence-transformers, TorchScript or Hugging Face model, writes `load()` and `predict()` from a built-in template, runs it once in a separate process to prove it works, and records what it did in `metadata.json`. `--ai` adds an LLM for frameworks without a template.
+- **Pickle safety that you can see.** Before anything is loaded, the file's imports are read without running them. Known ML libraries load, your own code asks first, system calls are refused. `--explain` tells you what it decided and why.
+- **One config file.** `serveasy init` writes a `deploy.yaml`; after that `serveasy deploy` is the whole command.
+- **A server you can embed or run.** Sync, batch and async prediction, canary and A/B routing, API keys with scopes, rate limits, a browser playground, and `serveasy.embed.mount_models(app)` to serve models from inside your own FastAPI app.
+- **Ways out.** `serveasy package` builds a pinned, checksummed bundle; `export` writes Docker, Modal, Replicate, BentoML, Ray or SageMaker files; `deploy --target` and `expose` do it for you, only after a confirmation.
+- **Client code and numbers.** `serveasy snippets` prints curl, Python and JavaScript; `serveasy benchmark` measures p50, p95, p99 and throughput; `serveasy recommend` scores readiness and ranks targets.
+- **Observability included.** Prometheus metrics (sync, async and worker), alert rules, structured JSON logs, optional OpenTelemetry traces, and an optional Loki and Grafana stack.
+- **No infrastructure to start.** SQLite and an in-process queue; Postgres and Redis only when you want them.
 
 ---
 
@@ -52,31 +46,30 @@ HTTP adapter → services → domain
 ```bash
 git clone https://github.com/AK11105/ServEasy.git
 cd ServEasy
-uv sync          # or: pip install -e .
+uv sync --extra cli --extra frameworks     # or: pip install -e ".[cli,frameworks]"
 
+uv run serveasy deploy ./sentiment.pkl     # asks a few questions, or pass --yes with flags
 uv run serveasy serve
 
 curl -X POST http://localhost:8000/predict \
-  -H "X-API-Key: dev-key" \
-  -H "Content-Type: application/json" \
-  -d '{"model": "echo", "version": "v1", "data": "hello"}'
-# → {"result": "hello"}
+  -H "X-API-Key: dev-key" -H "Content-Type: application/json" \
+  -d '{"model": "sentiment", "version": "v1", "data": "this movie was great"}'
 ```
 
-No Docker required. SQLite and an in-process thread pool handle everything locally.
+No Docker required. The development keys (`dev-key`, `admin-key`) are public: set `API_KEYS` before exposing the server. The deploy step loads and runs your artifact, so only use files you trust.
 
----
-
-## Deploy a Model in One Command
+Repeat deploys from a file, and try the rest:
 
 ```bash
-uv sync --extra cli --extra frameworks
-
-uv run serveasy deploy ./sentiment.pkl
-uv run serveasy serve
+serveasy init ./sentiment.pkl          # writes deploy.yaml
+serveasy deploy                        # reads it
+serveasy deploy ./m.pkl --explain --dry-run
+serveasy snippets sentiment
+serveasy benchmark sentiment -n 200
+serveasy package sentiment             # dist/sentiment-v1/ and a zip
+serveasy export sentiment --target docker
+serveasy recommend sentiment
 ```
-
-The CLI inspects the artifact, writes `load()` and `predict()` from a built-in template, validates the pipeline in a separate process and writes the definition file and a routing rule. A running server picks the model up on its first request. It loads and runs the artifact, so only use files you trust. For frameworks without a template (PyTorch, Transformers), pass `--ai` with `GROQ_API_KEY` set, or complete the scaffold by hand.
 
 Non-interactive (CI):
 
@@ -108,7 +101,7 @@ Builds the image and starts Postgres, Redis, the API server and the arq worker w
 | [Get started](https://ak11105.github.io/ServEasy/start.html) | Install, run, first request |
 | [Serve a model](https://ak11105.github.io/ServEasy/serve-a-model.html) | With the CLI or by hand |
 | [API](https://ak11105.github.io/ServEasy/api.html) | Every endpoint and status code |
-| [CLI](https://ak11105.github.io/ServEasy/cli.html) | deploy, fix, logs |
+| [CLI](https://ak11105.github.io/ServEasy/cli.html) | deploy, init, package, export, snippets, benchmark, recommend, expose, fix, logs |
 | [How it works](https://ak11105.github.io/ServEasy/how-it-works.html) | Architecture, with diagrams |
 | [Configuration](https://ak11105.github.io/ServEasy/config.html) | Environment variables, keys, executors |
 | [Production](https://ak11105.github.io/ServEasy/production.html) | Docker stack and launch checklist |

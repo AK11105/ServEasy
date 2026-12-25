@@ -20,7 +20,7 @@ import pytest
 
 from serveasy.cli.core.inspector import ArtifactMetadata, FieldValue
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+from conftest import FIXTURE  # one definition, in tests/conftest.py
 
 
 # ---------------------------------------------------------------------------

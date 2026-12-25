@@ -21,7 +21,7 @@ from unittest.mock import patch
 
 import pytest
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+from conftest import FIXTURE  # one definition, in tests/conftest.py
 
 
 class _OwnModel:
@@ -36,7 +36,7 @@ def _make_gated(path: Path) -> Path:
 
 
 GATED = _make_gated(Path(__import__("tempfile").gettempdir()) / "serveasy_gated_fixture.pkl")
-ROOT = Path(__file__).parent.parent
+from conftest import ROOT  # repository root, defined once in tests/conftest.py
 VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 
 

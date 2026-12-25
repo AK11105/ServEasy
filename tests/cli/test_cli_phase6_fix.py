@@ -11,7 +11,7 @@ from serveasy.cli.core.agent import GeneratedCode
 from serveasy.cli.commands.fix import _splice_methods, run_fix
 from serveasy.cli.core.validator import build_definition_source
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+from conftest import FIXTURE  # one definition, in tests/conftest.py
 
 _GOOD_LOAD = f"def load(self) -> None:\n    import joblib\n    self._model = joblib.load(r'{FIXTURE}')"
 _GOOD_PREDICT = "def predict(self, x):\n    return int(self._model.predict([x])[0])"

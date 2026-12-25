@@ -7,16 +7,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-# Load .env so GROQ_API_KEY is available for the live test skip check
-try:
-    from dotenv import load_dotenv
-    load_dotenv(Path(__file__).parent.parent / ".env")
-except ImportError:
-    pass
+# The live test runs only when GROQ_API_KEY is already in the environment. The test suite never
+# reads a .env file, so it cannot pick up a real key by accident.
 
 from serveasy.cli.core.inspector import ArtifactMetadata
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+from conftest import FIXTURE  # one definition, in tests/conftest.py
 
 # ---------------------------------------------------------------------------
 # Helpers

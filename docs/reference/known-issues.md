@@ -11,20 +11,21 @@ Defects in the current code, each checked against the running code by the docs b
 
 | Issue | Actual behaviour |
 |---|---|
-| `TritonExecutor` ignores its `url` | It runs the pipeline in a local thread pool and sends nothing to Triton |
+| The `gpu` executor | A smaller thread pool; there is no device placement. Putting a model on a GPU is the model code's job |
+| A/B weights not summing to 100 | Some requests fail |
+| A timed-out call that is already running | The request gets `504`, but the running call is not stopped. Calls still queued are dropped |
 
 ## CLI
 
 | Issue | Actual behaviour |
 |---|---|
-| `--device` | Shown in the preview but not saved; execution is set in `serveasy/config/execution.py` |
 | `--dry-run` help text | Says validation runs; the command actually stops after the preview |
-| `fix` on a hand-written definition | Requires the generated class name `_GeneratedModel` |
+| Pickle scan | A safeguard, not a sandbox. A file that imports only known ML libraries is loaded without asking; loading still runs those libraries' own code |
+| `.pt` full pickled models | Reported, never loaded for inspection; the deploy needs `--ai` or a hand-written definition |
 
 ## Observability
 
 | Issue | Actual behaviour |
 |---|---|
-| Async jobs | Not counted in request, error or latency metrics, and not traced |
-| `job_queue_depth` with Redis | Incremented by the API and decremented in the worker, so the scraped value only grows |
-| `job_queue_depth` after a model lookup failure | Not decremented |
+| Tracing | Single predictions and async jobs only; batch calls have no span |
+| Loki, Alloy, alert rules | Written and checked for syntax and metric names; not run against live services |

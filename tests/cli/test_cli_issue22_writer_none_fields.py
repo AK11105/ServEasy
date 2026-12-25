@@ -12,7 +12,7 @@ from serveasy.cli.core.inspector import ArtifactMetadata
 from serveasy.cli.core.prompts import DeployAnswers
 from serveasy.cli.core.writer import write_scaffold
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+from conftest import FIXTURE  # one definition, in tests/conftest.py
 
 _ROUTING_TEMPLATE = """\
 ROUTES = {

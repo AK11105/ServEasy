@@ -10,8 +10,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-ROOT = Path(__file__).parent.parent
-FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+from conftest import ROOT  # repository root, defined once in tests/conftest.py
+from conftest import FIXTURE  # one definition, in tests/conftest.py
 
 
 # ---------------------------------------------------------------------------

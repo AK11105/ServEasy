@@ -80,7 +80,7 @@ def app_client():
 class TestStaticFilesExist:
     """Verify the static playground assets are present in the expected location."""
 
-    STATIC_DIR = Path(__file__).parent.parent / "serveasy" / "static" / "playground"
+    STATIC_DIR = Path(__file__).parents[2] / "serveasy" / "static" / "playground"
 
     def test_static_directory_exists(self):
         assert self.STATIC_DIR.is_dir(), f"Missing: {self.STATIC_DIR}"

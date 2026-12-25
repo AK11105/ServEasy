@@ -10,7 +10,7 @@ from serveasy.cli.core.inspector import ArtifactMetadata, FieldValue
 from serveasy.cli.core.templates import deterministic_code, suggest_sample_input
 from serveasy.cli.core.validator import build_definition_source, validate_pipeline
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sentiment.pkl"
+from conftest import FIXTURE  # one definition, in tests/conftest.py
 
 
 def _meta(framework, hierarchy=None, features=None, facts=None):
